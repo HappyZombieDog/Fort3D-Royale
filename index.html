@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fort3D Royale (Difficulty & Scaling Rounds)</title>
+  <title>Fort3D Royale</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #090d16; color: #f8fafc; overflow: hidden; user-select: none; }
@@ -26,8 +26,17 @@
     }
     #hud {
       position: fixed; inset: 0; pointer-events: none;
-      display: flex; flex-direction: column; justify-content: space-between; padding: 14px; z-index: 5;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 48px 14px 14px; z-index: 5;
     }
+    #close-x {
+      position: fixed; top: 8px; right: 12px; width: 32px; height: 32px; z-index: 30;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(15, 23, 42, 0.9); color: #f8fafc; text-decoration: none;
+      border: 2px solid rgba(255, 255, 255, 0.25); border-radius: 8px;
+      font-size: 18px; font-weight: 900; line-height: 1; cursor: pointer; pointer-events: auto;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    #close-x:hover { background: #ef4444; border-color: #fff; }
     .top-bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
     .panel {
       background: rgba(15, 23, 42, 0.85); border: 2px solid rgba(255, 255, 255, 0.16);
@@ -67,6 +76,28 @@
       color: #fef08a; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
       opacity: 0; transition: opacity 0.2s ease; pointer-events: none; z-index: 6;
     }
+    #edit-panel {
+      position: fixed; right: 36px; top: 50%; transform: translateY(-50%);
+      display: none; z-index: 15; pointer-events: auto; text-align: center;
+      background: rgba(15, 23, 42, 0.93); border: 2px solid #facc15; border-radius: 14px;
+      padding: 14px 16px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+    }
+    .edit-title { font-size: 15px; font-weight: 900; letter-spacing: 0.08em; color: #fef08a; margin-bottom: 10px; }
+    #edit-grid { display: grid; grid-template-columns: repeat(3, 72px); grid-template-rows: repeat(3, 72px); gap: 4px; justify-content: center; }
+    .edit-cell {
+      border-radius: 6px; cursor: pointer; border: 2px dashed rgba(148, 163, 184, 0.55);
+      background: rgba(2, 6, 23, 0.55); transition: background 0.06s ease;
+    }
+    .edit-cell.solid { background: linear-gradient(180deg, #60a5fa, #2563eb); border: 2px solid #bfdbfe; }
+    .edit-cell:hover { filter: brightness(1.25); }
+    .edit-hint { font-size: 11.5px; color: #cbd5e1; margin: 10px 0 8px; max-width: 232px; line-height: 1.4; }
+    .edit-btns { display: flex; gap: 6px; justify-content: center; }
+    .edit-btns button {
+      padding: 7px 11px; font-size: 12px; font-weight: 800; border: none; border-radius: 7px;
+      color: #fff; cursor: pointer; background: #475569;
+    }
+    .edit-btns button#edit-confirm { background: #16a34a; }
+    .edit-btns button:hover { filter: brightness(1.2); }
     #minimap {
       border-radius: 10px; border: 2px solid rgba(255,255,255,0.2);
       background: rgba(15, 23, 42, 0.9);
@@ -164,6 +195,7 @@
   </style>
 </head>
 <body>
+  <a id="close-x" href="https://gmail.com" target="_blank" rel="noopener" title="Go to Gmail">&#10005;</a>
   <div id="game-wrap"></div>
   <div id="crosshair"></div>
   <div id="lock-banner">Click screen to lock mouse look (ESC to release)</div>
@@ -179,7 +211,7 @@
           <span id="elim-count">Eliminations: 0</span>
           <span id="streak-count" class="streak-pill">Streak: 0</span>
         </div>
-        <div id="storm-status" class="storm-txt">Storm shrinking...</div>
+        <div id="storm-status" class="storm-txt">Get ready for the Battle Bus!</div>
       </div>
 
       <canvas id="minimap" width="132" height="132"></canvas>
@@ -216,17 +248,27 @@
       </div>
 
       <div class="panel controls-hint">
-        <strong>T</strong>: Toggle 1st / 3rd Person &nbsp;|&nbsp; <strong>WASD</strong>: Move &nbsp;|&nbsp; <strong>Space</strong>: Jump<br />
+        <strong>T</strong>: Toggle 1st / 3rd Person &nbsp;|&nbsp; <strong>WASD</strong>: Move &nbsp;|&nbsp; <strong>Space</strong>: Jump / Jump out<br />
         <strong>Left Click</strong>: Shoot / Place Wall &nbsp;|&nbsp; <strong>B</strong>: Build Mode<br />
-        <strong>R</strong>: Rotate Wall &nbsp;|&nbsp; <strong>E</strong>: Harvest / Loot<br />
+        <strong>R</strong>: Rotate Wall &nbsp;|&nbsp; <strong>E</strong>: Harvest / Loot &nbsp;|&nbsp; <strong>G</strong>: Edit Wall (3x3)<br />
         <strong>1 / 2 / 3</strong>: Wood / Brick / Metal
       </div>
     </div>
   </div>
 
+  <div id="edit-panel">
+    <div class="edit-title">EDIT WALL</div>
+    <div class="edit-hint">Click or drag the squares on the wall to open (red) or close (blue) them. Open the middle row to shoot through.<br><b>G</b> / Enter = confirm, Esc = cancel.</div>
+    <div class="edit-btns">
+      <button type="button" id="edit-reset" onmousedown="event.preventDefault()">Reset</button>
+      <button type="button" id="edit-cancel" onmousedown="event.preventDefault()">Cancel</button>
+      <button type="button" id="edit-confirm" onmousedown="event.preventDefault()">Confirm (G)</button>
+    </div>
+  </div>
+
   <div id="start-screen">
     <h1>Fort3D Royale</h1>
-    <p>Choose your starting difficulty level before Round 1. Every round you continue after a Victory Royale makes the bots stronger.</p>
+    <p>Choose your starting difficulty level before Round 1. Every round you continue after a Victory Royale makes the bots stronger. Jump from the Battle Bus with SPACE!</p>
     <div class="diff-group">
       <button type="button" class="diff-btn" data-diff="easy" onclick="selectDifficulty('easy')">Easy</button>
       <button type="button" class="diff-btn selected" data-diff="normal" onclick="selectDifficulty('normal')">Normal</button>
@@ -271,8 +313,8 @@
         dmgMult: 0.7,
         fireIntervalMult: 1.35,
         spread: 0.28,
-        baseBots: 8,
-        maxBots: 13
+        baseBots: 12,
+        maxBots: 18
       },
       normal: {
         label: "Normal",
@@ -282,8 +324,8 @@
         dmgMult: 1.0,
         fireIntervalMult: 1.0,
         spread: 0.18,
-        baseBots: 10,
-        maxBots: 15
+        baseBots: 16,
+        maxBots: 22
       },
       hard: {
         label: "Hard",
@@ -293,8 +335,8 @@
         dmgMult: 1.3,
         fireIntervalMult: 0.75,
         spread: 0.1,
-        baseBots: 12,
-        maxBots: 18
+        baseBots: 20,
+        maxBots: 26
       }
     };
 
@@ -312,13 +354,23 @@
     }
 
     function openStartScreen() {
+      cancelEdit();
       matchStarted = false;
       gameOver = true;
       mouseDown = false;
       ghostWallMesh.visible = false;
+      battleBusGroup.visible = false;
+      parachuteGroup.visible = false;
+      busPhase = false;
+      parachuting = false;
+      keysReset();
       if (document.pointerLockElement) document.exitPointerLock();
       document.getElementById("overlay").style.display = "none";
       document.getElementById("start-screen").style.display = "flex";
+    }
+
+    function keysReset() {
+      for (const key in keys) keys[key] = false;
     }
 
     function startFromMenu() {
@@ -326,7 +378,7 @@
       matchStarted = true;
       document.getElementById("start-screen").style.display = "none";
       setupRound(false);
-      showToast(`Started on ${DIFFICULTY_CONFIG[activeDifficulty].label} — Round 1!`);
+      showToast(`${STORM_SHAPES[storm.shape].label} storm! Battle Bus incoming - press SPACE to jump out!`);
     }
 
     const wrap = document.getElementById("game-wrap");
@@ -336,11 +388,12 @@
     const crosshairEl = document.getElementById("crosshair");
     const lockBanner = document.getElementById("lock-banner");
 
-    const WORLD_HALF = 85;
-    const STORM_OUTER_RADIUS = 165;
+    const WORLD_HALF = 135;
+    const STORM_OUTER_RADIUS = 260;
     const EYE_HEIGHT = 2.4;
-    const WALL_WIDTH = 4.4;
-    const WALL_HEIGHT = 3.4;
+    const WALL_WIDTH = 5.4;
+    const WALL_HEIGHT = 4.2;
+    const WALL_SNAP = WALL_WIDTH; // walls snap edge-to-edge
     const WALL_THICKNESS = 0.65;
     const WALL_HALF_X = WALL_WIDTH / 2;
     const WALL_HALF_Z = WALL_THICKNESS / 2;
@@ -361,7 +414,7 @@
     scene.background = DEFAULT_SKY_COLOR.clone();
     scene.fog = new THREE.FogExp2(SAFE_FOG_COLOR.getHex(), 0.0045);
 
-    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 350);
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 500);
     camera.rotation.order = "YXZ";
     scene.add(camera);
 
@@ -377,6 +430,178 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
     wrap.appendChild(renderer.domElement);
+
+    // -------------------------------------------------------
+    // BATTLE BUS: blue bus, balloon, ropes and wheels
+    // -------------------------------------------------------
+    const BUS_HEIGHT = 30;
+    const BUS_START_X = -130;
+    const BUS_END_X = 132;
+    const BUS_SPEED = 15;
+    let busPhase = false;
+    let parachuting = false;
+    let busProgress = BUS_START_X;
+
+    const battleBusGroup = new THREE.Group();
+    scene.add(battleBusGroup);
+
+    function addBusBox(parent, w, h, d, color, x, y, z, roughness = 0.55) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.12 })
+      );
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function createBattleBus() {
+      // Main blue bus body.
+      addBusBox(battleBusGroup, 8.2, 2.5, 3.4, 0x1769d2, 0, 0, 0);
+      addBusBox(battleBusGroup, 8.35, 0.28, 3.5, 0x0f3e83, 0, -1.34, 0);
+      addBusBox(battleBusGroup, 8.4, 0.25, 3.55, 0x38bdf8, 0, 1.3, 0);
+
+      // Front and back bumpers.
+      addBusBox(battleBusGroup, 0.28, 0.48, 3.7, 0x94a3b8, 4.2, -0.75, 0);
+      addBusBox(battleBusGroup, 0.28, 0.48, 3.7, 0x94a3b8, -4.2, -0.75, 0);
+
+      // Windows along both sides.
+      for (let side of [-1, 1]) {
+        for (let i = -3; i <= 3; i += 1.5) {
+          addBusBox(
+            battleBusGroup, 1.15, 0.95, 0.07, 0x93c5fd,
+            i, 0.35, side * 1.72, 0.2
+          );
+          addBusBox(
+            battleBusGroup, 0.09, 1.05, 0.09, 0x0f3e83,
+            i + 0.61, 0.35, side * 1.76
+          );
+        }
+      }
+
+      // Front windscreen and lights.
+      addBusBox(battleBusGroup, 0.08, 1.05, 2.7, 0x7dd3fc, 4.13, 0.35, 0, 0.2);
+      addBusBox(battleBusGroup, 0.12, 0.3, 0.5, 0xfef08a, 4.25, -0.55, -1.05, 0.2);
+      addBusBox(battleBusGroup, 0.12, 0.3, 0.5, 0xfef08a, 4.25, -0.55, 1.05, 0.2);
+
+      // Wheels.
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
+      const hubMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7 });
+      for (let x of [-2.8, 2.8]) {
+        for (let z of [-1.75, 1.75]) {
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.35, 12), wheelMat);
+          wheel.rotation.x = Math.PI / 2;
+          wheel.position.set(x, -1.18, z);
+          wheel.castShadow = true;
+          battleBusGroup.add(wheel);
+
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.38, 10), hubMat);
+          hub.rotation.x = Math.PI / 2;
+          hub.position.set(x, -1.18, z);
+          battleBusGroup.add(hub);
+        }
+      }
+
+      // Balloon frame and blue balloon.
+      const balloon = new THREE.Mesh(
+        new THREE.SphereGeometry(4.1, 18, 14),
+        new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          roughness: 0.42,
+          metalness: 0.05
+        })
+      );
+      balloon.scale.set(1.12, 1.35, 1.0);
+      balloon.position.set(0, 8.2, 0);
+      balloon.castShadow = true;
+      battleBusGroup.add(balloon);
+
+      // Balloon ropes.
+      const ropeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0 });
+      const ropePoints = [
+        [-2.7, 1.1, -1.2, -2.3, 5.3, -1.5],
+        [2.7, 1.1, -1.2, 2.3, 5.3, -1.5],
+        [-2.7, 1.1, 1.2, -2.3, 5.3, 1.5],
+        [2.7, 1.1, 1.2, 2.3, 5.3, 1.5]
+      ];
+      for (const p of ropePoints) {
+        const start = new THREE.Vector3(p[0], p[1], p[2]);
+        const end = new THREE.Vector3(p[3], p[4], p[5]);
+        const rope = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.045, 0.045, start.distanceTo(end), 6),
+          ropeMat
+        );
+        rope.position.copy(start).add(end).multiplyScalar(0.5);
+        rope.quaternion.setFromUnitVectors(
+          new THREE.Vector3(0, 1, 0),
+          end.clone().sub(start).normalize()
+        );
+        battleBusGroup.add(rope);
+      }
+
+      // Balloon attachment ring.
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.2, 0.09, 8, 20),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6 })
+      );
+      ring.position.set(0, 5.5, 0);
+      ring.rotation.x = Math.PI / 2;
+      battleBusGroup.add(ring);
+
+      battleBusGroup.position.set(BUS_START_X, BUS_HEIGHT, 0);
+      battleBusGroup.visible = false;
+    }
+
+    createBattleBus();
+
+    // Parachute that follows the player after jumping.
+    const parachuteGroup = new THREE.Group();
+    scene.add(parachuteGroup);
+
+    function createParachute() {
+      const canopy = new THREE.Mesh(
+        new THREE.SphereGeometry(4.1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({
+          color: 0xef4444,
+          side: THREE.DoubleSide,
+          roughness: 0.65
+        })
+      );
+      canopy.scale.set(1.15, 0.72, 0.9);
+      canopy.position.y = 0;
+      canopy.castShadow = true;
+      parachuteGroup.add(canopy);
+
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.12, 5.7),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a })
+      );
+      stripe.position.set(0, 1.55, 0);
+      parachuteGroup.add(stripe);
+
+      const cordMat = new THREE.LineBasicMaterial({ color: 0xffffff });
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const start = new THREE.Vector3(
+          Math.cos(angle) * 3.5,
+          -0.25,
+          Math.sin(angle) * 3.1
+        );
+        const end = new THREE.Vector3(
+          Math.cos(angle) * 0.45,
+          -6.8,
+          Math.sin(angle) * 0.45
+        );
+        const geometry = new THREE.BufferGeometry().setFromPoints([start, end]);
+        parachuteGroup.add(new THREE.Line(geometry, cordMat));
+      }
+
+      parachuteGroup.visible = false;
+    }
+
+    createParachute();
 
     const viewGun = new THREE.Group();
     const gunReceiver = new THREE.Mesh(
@@ -399,9 +624,9 @@
     const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
     dirLight.position.set(45, 70, 35);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 1024;
-    dirLight.shadow.mapSize.height = 1024;
-    const d = 95;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    const d = 150;
     dirLight.shadow.camera.left = -d;
     dirLight.shadow.camera.right = d;
     dirLight.shadow.camera.top = d;
@@ -416,20 +641,59 @@
     ground.receiveShadow = true;
     scene.add(ground);
 
-    const grid = new THREE.GridHelper(WORLD_HALF * 2, 42, 0xffffff, 0xffffff);
+    const grid = new THREE.GridHelper(WORLD_HALF * 2, 68, 0xffffff, 0xffffff);
     grid.material.opacity = 0.16;
     grid.material.transparent = true;
     grid.position.y = 0.03;
     scene.add(grid);
 
-    function buildStormZoneGeometry(innerRadius) {
-      const safeR = Math.max(1, innerRadius);
+    // Three storm types, picked at random each round. "size" is the circle's radius, the square's
+    // half-width, or the triangle's corner distance; the storm shrinks until it reaches "min".
+    const STORM_SHAPES = {
+      circle:   { label: "Circle",   start: 122, min: 14, speed: 1.8,  band: 1.5 },
+      square:   { label: "Square",   start: 105, min: 12, speed: 1.55, band: 1.5 },
+      triangle: { label: "Triangle", start: 190, min: 28, speed: 2.7,  band: 3.0 }
+    };
+
+    // Corner points (x, z) of the square / triangle before rotation.
+    function stormPolyPoints(type, size) {
+      if (type === "square") {
+        return [[-size, -size], [size, -size], [size, size], [-size, size]];
+      }
+      return [0, 1, 2].map((k) => {
+        const ang = -Math.PI / 2 + (k * 2 * Math.PI) / 3;
+        return [size * Math.cos(ang), size * Math.sin(ang)];
+      });
+    }
+
+    // A path for the storm outline (shape coordinates: y = -z so it lies flat after rotateX).
+    function stormPath(PathClass, type, size) {
+      const path = new PathClass();
+      if (type === "circle") {
+        path.absarc(0, 0, Math.max(1, size), 0, Math.PI * 2, false);
+      } else {
+        const pts = stormPolyPoints(type, Math.max(1, size));
+        pts.forEach(([px, pz], i) => (i === 0 ? path.moveTo(px, -pz) : path.lineTo(px, -pz)));
+        path.closePath();
+      }
+      return path;
+    }
+
+    // Purple haze everywhere outside the safe zone.
+    function buildStormZoneGeometry(type, size) {
       const shape = new THREE.Shape();
       shape.absarc(0, 0, STORM_OUTER_RADIUS, 0, Math.PI * 2, false);
-      const hole = new THREE.Path();
-      hole.absarc(0, 0, safeR, 0, Math.PI * 2, true);
-      shape.holes.push(hole);
+      shape.holes.push(stormPath(THREE.Path, type, size));
       const geo = new THREE.ShapeGeometry(shape, 72);
+      geo.rotateX(-Math.PI / 2);
+      return geo;
+    }
+
+    // Bright band along the edge of the safe zone.
+    function buildStormBandGeometry(type, size) {
+      const outer = stormPath(THREE.Shape, type, size);
+      outer.holes.push(stormPath(THREE.Path, type, size - STORM_SHAPES[type].band));
+      const geo = new THREE.ShapeGeometry(outer, 72);
       geo.rotateX(-Math.PI / 2);
       return geo;
     }
@@ -442,17 +706,17 @@
       depthWrite: false
     });
     let lastStormRadius = -1;
-    const stormZoneMesh = new THREE.Mesh(buildStormZoneGeometry(76), stormZoneMat);
+    let lastStormShape = "";
+    const stormZoneMesh = new THREE.Mesh(buildStormZoneGeometry("circle", 122), stormZoneMat);
     stormZoneMesh.position.y = 0.08;
     scene.add(stormZoneMesh);
 
     const stormRingMesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.97, 1.0, 72),
+      buildStormBandGeometry("circle", 122),
       new THREE.MeshBasicMaterial({
         color: 0xa855f7, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false
       })
     );
-    stormRingMesh.rotation.x = -Math.PI / 2;
     stormRingMesh.position.y = 0.13;
     scene.add(stormRingMesh);
 
@@ -618,7 +882,7 @@
       camera.fov = firstPerson ? 72 : 60;
       camera.updateProjectionMatrix();
       player.mesh.visible = !firstPerson;
-      viewGun.visible = firstPerson;
+      viewGun.visible = firstPerson && !busPhase;
       crosshairEl.style.display = matchStarted && firstPerson ? "block" : "none";
       if (!firstPerson && document.pointerLockElement === renderer.domElement) {
         document.exitPointerLock();
@@ -636,6 +900,19 @@
       showToast(firstPerson ? "Switched to First-Person (T to return)" : "Switched to Third-Person (T for 1st-Person)");
     }
 
+    function jumpOutOfBus() {
+      if (!busPhase || gameOver) return;
+      busPhase = false;
+      parachuting = true;
+      battleBusGroup.visible = false;
+      player.vy = -1.5;
+      player.onGround = false;
+      parachuteGroup.visible = true;
+      parachuteGroup.position.set(player.x, player.y + 7.2, player.z);
+      showToast("You jumped! Your parachute is open!");
+      viewGun.visible = firstPerson;
+    }
+
     document.addEventListener("pointerlockchange", () => {
       isPointerLocked = document.pointerLockElement === renderer.domElement;
       lockBanner.style.display = matchStarted && firstPerson && !isPointerLocked ? "block" : "none";
@@ -650,18 +927,26 @@
     window.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase();
       keys[k] = true;
+      if (k === " " && matchStarted && !gameOver) {
+        e.preventDefault();
+        if (busPhase) {
+          jumpOutOfBus();
+        } else if (player.onGround) {
+          player.vy = 10.5;
+          player.onGround = false;
+        }
+      }
       if (!matchStarted) return;
       if (k === "t" && !gameOver) { togglePerspective(); }
-      if (k === "b") { buildMode = !buildMode; showToast(buildMode ? "Build Mode (Wall)" : "Combat Mode"); }
-      if (k === "r") { rotOffset = (rotOffset + Math.PI / 2) % (Math.PI * 2); showToast("Rotated Wall"); }
-      if (k === "1") { buildMat = "wood"; buildMode = true; }
-      if (k === "2") { buildMat = "brick"; buildMode = true; }
-      if (k === "3") { buildMat = "metal"; buildMode = true; }
-      if (k === "e") interactNearby();
-      if (k === " " && player.onGround && !gameOver) {
-        player.vy = 10.5;
-        player.onGround = false;
-      }
+      if (k === "b" && !busPhase) { buildMode = !buildMode; showToast(buildMode ? "Build Mode (Wall)" : "Combat Mode"); }
+      if (k === "r" && !busPhase) { rotOffset = (rotOffset + Math.PI / 2) % (Math.PI * 2); showToast("Rotated Wall"); }
+      if (k === "1" && !busPhase) { buildMat = "wood"; buildMode = true; }
+      if (k === "2" && !busPhase) { buildMat = "brick"; buildMode = true; }
+      if (k === "3" && !busPhase) { buildMat = "metal"; buildMode = true; }
+      if (k === "e" && !busPhase) interactNearby();
+      if (k === "g" && !busPhase && !gameOver) { if (editState) confirmEdit(); else startEdit(); }
+      if (editState && k === "enter") { e.preventDefault(); confirmEdit(); }
+      if (editState && k === "escape") cancelEdit(true);
     });
     window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
 
@@ -676,7 +961,7 @@
     });
 
     renderer.domElement.addEventListener("mousedown", (e) => {
-      if (e.button !== 0 || !matchStarted) return;
+      if (e.button !== 0 || !matchStarted || busPhase || editState) return;
       if (firstPerson && !isPointerLocked && !gameOver && renderer.domElement.requestPointerLock) {
         renderer.domElement.requestPointerLock();
       }
@@ -725,11 +1010,31 @@
     const storm = {
       x: 0,
       z: 0,
-      radius: 76,
-      minRadius: 11,
-      shrinkSpeed: 1.15,
+      shape: "circle",
+      rot: 0,
+      radius: 122,
+      minRadius: 14,
+      shrinkSpeed: 1.8,
       dps: 7.5
     };
+
+    // How far a point is from the storm centre, measured so that "<= storm.radius" means safe.
+    function stormDist(x, z) {
+      const dx = x - storm.x;
+      const dz = z - storm.z;
+      if (storm.shape === "circle") return Math.hypot(dx, dz);
+      const c = Math.cos(storm.rot);
+      const sn = Math.sin(storm.rot);
+      const lx = dx * c - dz * sn;
+      const lz = dx * sn + dz * c;
+      if (storm.shape === "square") return Math.max(Math.abs(lx), Math.abs(lz));
+      let m = -Infinity;
+      for (let k = 0; k < 3; k++) {
+        const ang = Math.PI / 2 + (k * 2 * Math.PI) / 3;   // outward edge normals
+        m = Math.max(m, lx * Math.cos(ang) + lz * Math.sin(ang));
+      }
+      return m * 2;
+    }
 
     const trees = [];
     const pickups = [];
@@ -762,7 +1067,7 @@
       for (const p of pickups) scene.remove(p.mesh);
       pickups.length = 0;
 
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 90; i++) {
         const matKey = Math.random() < 0.65 ? "wood" : (Math.random() < 0.7 ? "brick" : "metal");
         const x = (Math.random() - 0.5) * (WORLD_HALF * 1.6);
         const z = (Math.random() - 0.5) * (WORLD_HALF * 1.6);
@@ -788,7 +1093,7 @@
         trees.push({ x, z, r: 1.5, mat: matKey, amount: 35, mesh: grp });
       }
 
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 36; i++) {
         const kind = i % 2 === 0 ? "shield" : "health";
         const x = (Math.random() - 0.5) * (WORLD_HALF * 1.3);
         const z = (Math.random() - 0.5) * (WORLD_HALF * 1.3);
@@ -819,9 +1124,9 @@
       for (let i = 0; i < stats.count; i++) {
         let x, z;
         do {
-          x = (Math.random() - 0.5) * 90;
-          z = (Math.random() - 0.5) * 90;
-        } while (Math.hypot(x - player.x, z - player.z) < 16);
+          x = (Math.random() - 0.5) * 220;
+          z = (Math.random() - 0.5) * 220;
+        } while (Math.hypot(x - player.x, z - player.z) < 16 || stormDist(x, z) > storm.radius - 8);
 
         const mesh = createCharacterMesh(0xef4444, 0x111827);
         mesh.position.set(x, 0, z);
@@ -850,6 +1155,7 @@
     }
 
     function clearArenaEntities() {
+      cancelEdit();
       for (const s of structures) {
         scene.remove(s.mesh);
         scene.remove(s.hpBar.grp);
@@ -878,20 +1184,36 @@
         player.mats.metal += 15;
       }
 
-      player.x = 0;
-      player.y = 0;
+      // Start every round aboard the Battle Bus.
+      busPhase = true;
+      parachuting = false;
+      busProgress = BUS_START_X;
+      battleBusGroup.position.set(BUS_START_X, BUS_HEIGHT, 0);
+      battleBusGroup.visible = true;
+      parachuteGroup.visible = false;
+
+      player.x = BUS_START_X;
+      player.y = BUS_HEIGHT + 2.1;
       player.z = 0;
       player.vy = 0;
-      player.onGround = true;
+      player.onGround = false;
       player.hp = 100;
       player.shield = 100;
       player.fireCooldown = 0;
       mouseDown = false;
+      keysReset();
       gameOver = false;
+      buildMode = false;
 
-      storm.x = (Math.random() - 0.5) * 14;
-      storm.z = (Math.random() - 0.5) * 14;
-      storm.radius = 76;
+      const shapeKeys = Object.keys(STORM_SHAPES);
+      storm.shape = shapeKeys[Math.floor(Math.random() * shapeKeys.length)];
+      const stormCfg = STORM_SHAPES[storm.shape];
+      storm.rot = storm.shape === "triangle" ? Math.random() * Math.PI * 2 : 0;
+      storm.x = (Math.random() - 0.5) * 20;
+      storm.z = (Math.random() - 0.5) * 20;
+      storm.radius = stormCfg.start;
+      storm.minRadius = stormCfg.min;
+      storm.shrinkSpeed = stormCfg.speed;
       lastStormRadius = -1;
       currentFogColor.copy(SAFE_FOG_COLOR);
       scene.fog.color.copy(SAFE_FOG_COLOR);
@@ -904,12 +1226,13 @@
       applyCameraViewStyle();
       document.getElementById("overlay").style.display = "none";
       document.getElementById("overlay").className = "";
+      showToast(`${STORM_SHAPES[storm.shape].label} storm this round! Press SPACE to jump out!`);
     }
 
     function continueNextRound() {
       roundNumber += 1;
       setupRound(true);
-      showToast(`Round ${roundNumber} — Bots are stronger! Streak: ${winStreak}`);
+      showToast(`Round ${roundNumber} — ${STORM_SHAPES[storm.shape].label} storm! Jump from the Battle Bus!`);
     }
 
     const raycaster = new THREE.Raycaster();
@@ -935,28 +1258,64 @@
       return { x: player.x, z: player.z - 10 };
     }
 
-    function getGhostWall() {
-      const aim = getAimGroundPoint();
-      const snap = 4;
-      const baseYaw = Math.atan2(aim.x - player.x, aim.z - player.z);
-      const snappedYaw = Math.round((baseYaw + rotOffset) / (Math.PI / 2)) * (Math.PI / 2);
-      return {
-        x: Math.round(aim.x / snap) * snap,
-        z: Math.round(aim.z / snap) * snap,
-        type: "wall",
-        mat: buildMat,
-        yaw: snappedYaw
-      };
+    // Walls sit on the edges of a tile grid (tile size = wall width), like Fortnite,
+    // so neighbouring walls line up end-to-end and meet cleanly at corners.
+    function snapWallToEdge(px, pz, flip) {
+      const T = WALL_SNAP;
+      const gxF = Math.floor(px / T);
+      const gzF = Math.floor(pz / T);
+      const gxR = Math.round(px / T);
+      const gzR = Math.round(pz / T);
+      const alongX = { x: gxF * T + T / 2, z: gzR * T, yaw: 0, key: `x:${gxF}:${gzR}` };
+      const alongZ = { x: gxR * T, z: gzF * T + T / 2, yaw: Math.PI / 2, key: `z:${gxR}:${gzF}` };
+      const dX = Math.hypot(alongX.x - px, alongX.z - pz);
+      const dZ = Math.hypot(alongZ.x - px, alongZ.z - pz);
+      const first = dX <= dZ ? alongX : alongZ;
+      const second = first === alongX ? alongZ : alongX;
+      return flip ? second : first;
     }
 
-    function createWallMesh(matKey) {
-      const color = MAT_CONFIG[matKey].color;
-      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.65 });
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(WALL_WIDTH, WALL_HEIGHT, WALL_THICKNESS), mat);
-      wall.position.y = WALL_HEIGHT / 2;
-      wall.castShadow = true;
-      wall.receiveShadow = true;
-      return wall;
+    function getGhostWall() {
+      const aim = getAimGroundPoint();
+      const flip = Math.round(rotOffset / (Math.PI / 2)) % 2 !== 0; // R picks the other wall direction
+      const e = snapWallToEdge(aim.x, aim.z, flip);
+      return { x: e.x, z: e.z, type: "wall", mat: buildMat, yaw: e.yaw, key: e.key };
+    }
+
+    const WALL_FULL_GEO = new THREE.BoxGeometry(WALL_WIDTH, WALL_HEIGHT, WALL_THICKNESS);
+    const WALL_CELL_W = WALL_WIDTH / 3;
+    const WALL_CELL_H = WALL_HEIGHT / 3;
+    const WALL_CELL_GEO = new THREE.BoxGeometry(WALL_CELL_W, WALL_CELL_H, WALL_THICKNESS);
+
+    // cells[r * 3 + c]: r = 0 is the bottom row, c = 0 is the wall's local left column. true = solid.
+    function fillWallGroup(group, cells) {
+      while (group.children.length) group.remove(group.children[0]);
+      const mat = group.userData.mat;
+      if (cells.every(Boolean)) {
+        const full = new THREE.Mesh(WALL_FULL_GEO, mat);
+        full.position.y = WALL_HEIGHT / 2;
+        full.castShadow = true;
+        full.receiveShadow = true;
+        group.add(full);
+        return;
+      }
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          if (!cells[r * 3 + c]) continue;
+          const cell = new THREE.Mesh(WALL_CELL_GEO, mat);
+          cell.position.set(-WALL_HALF_X + (c + 0.5) * WALL_CELL_W, (r + 0.5) * WALL_CELL_H, 0);
+          cell.castShadow = true;
+          cell.receiveShadow = true;
+          group.add(cell);
+        }
+      }
+    }
+
+    function createWallMesh(matKey, cells) {
+      const group = new THREE.Group();
+      group.userData.mat = new THREE.MeshStandardMaterial({ color: MAT_CONFIG[matKey].color, roughness: 0.65 });
+      fillWallGroup(group, cells);
+      return group;
     }
 
     function worldToWallLocal(wx, wz, s) {
@@ -973,41 +1332,44 @@
     function circleHitsWall(cx, cz, cr, s, minY = 0, maxY = WALL_HEIGHT) {
       if (maxY < 0 || minY > WALL_HEIGHT) return false;
       const { lx, lz } = worldToWallLocal(cx, cz, s);
-      const closestX = Math.max(-WALL_HALF_X, Math.min(WALL_HALF_X, lx));
-      const closestZ = Math.max(-WALL_HALF_Z, Math.min(WALL_HALF_Z, lz));
-      return Math.hypot(lx - closestX, lz - closestZ) < cr;
+      if (Math.abs(lx) > WALL_HALF_X + cr || Math.abs(lz) > WALL_HALF_Z + cr) return false;
+      const cells = s.cells;
+      const clampZ = Math.max(-WALL_HALF_Z, Math.min(WALL_HALF_Z, lz));
+      if (!cells || cells.every(Boolean)) {
+        const closestX = Math.max(-WALL_HALF_X, Math.min(WALL_HALF_X, lx));
+        return Math.hypot(lx - closestX, lz - clampZ) < cr;
+      }
+      // Only the solid squares of an edited wall block movement and bullets.
+      for (let r = 0; r < 3; r++) {
+        const y0 = r * WALL_CELL_H;
+        const y1 = y0 + WALL_CELL_H;
+        if (maxY <= y0 || minY >= y1) continue;
+        for (let c = 0; c < 3; c++) {
+          if (!cells[r * 3 + c]) continue;
+          const x0 = -WALL_HALF_X + c * WALL_CELL_W;
+          const closestX = Math.max(x0, Math.min(x0 + WALL_CELL_W, lx));
+          if (Math.hypot(lx - closestX, lz - clampZ) < cr) return true;
+        }
+      }
+      return false;
     }
 
     function wallsOverlap(a, b) {
-      const cornersA = [
-        [-WALL_HALF_X, -WALL_HALF_Z],
-        [WALL_HALF_X, -WALL_HALF_Z],
-        [WALL_HALF_X, WALL_HALF_Z],
-        [-WALL_HALF_X, WALL_HALF_Z]
-      ];
-      for (const [cx, cz] of cornersA) {
-        const cosA = Math.cos(a.yaw);
-        const sinA = Math.sin(a.yaw);
-        const wx = a.x + cx * cosA + cz * sinA;
-        const wz = a.z - cx * sinA + cz * cosA;
-        const { lx, lz } = worldToWallLocal(wx, wz, b);
-        if (Math.abs(lx) < WALL_HALF_X - 0.05 && Math.abs(lz) < WALL_HALF_Z - 0.05) return true;
-      }
-      return Math.abs(a.x - b.x) < 0.2 && Math.abs(a.z - b.z) < 0.2 &&
-        Math.abs(Math.sin(a.yaw - b.yaw)) < 0.1;
+      return a.key === b.key; // only one wall per grid edge
     }
 
     function placeWall(piece, isPlayer) {
       const cfg = MAT_CONFIG[piece.mat];
+      if (structures.some((s) => wallsOverlap(piece, s))) return;
       if (isPlayer) {
         if (player.mats[piece.mat] < cfg.cost) {
           showToast(`Not enough ${cfg.label}!`);
           return;
         }
-        if (structures.some((s) => wallsOverlap(piece, s))) return;
         player.mats[piece.mat] -= cfg.cost;
       }
-      const mesh = createWallMesh(piece.mat);
+      const cells = new Array(9).fill(true);
+      const mesh = createWallMesh(piece.mat, cells);
       mesh.position.set(piece.x, 0, piece.z);
       mesh.rotation.y = piece.yaw;
       scene.add(mesh);
@@ -1023,6 +1385,7 @@
       structures.push({
         ...piece,
         type: "wall",
+        cells,
         hp: cfg.hp,
         maxHp: cfg.hp,
         mesh,
@@ -1041,22 +1404,234 @@
       structures.splice(index, 1);
     }
 
-    function interactNearby() {
+    // Collision size used against walls: narrow/short enough to fit through a 1-wide, 2-tall edited doorway.
+    const PLAYER_WALL_R = 0.5;
+    const PLAYER_WALL_H = 2.3;
+
+    // Tree trunks are solid (the leafy top is out of reach, so only block below trunk height).
+    const TREE_TRUNK_R = 0.75;
+    const TREE_TRUNK_H = 3.5;
+    function treeBlockedAt(x, z, r, y) {
+      if (y >= TREE_TRUNK_H) return false;
+      return trees.some((t) => Math.hypot(t.x - x, t.z - z) < TREE_TRUNK_R + r);
+    }
+
+    function playerBlockedAt(x, z) {
+      return treeBlockedAt(x, z, PLAYER_WALL_R, player.y) ||
+        structures.some((s) => circleHitsWall(x, z, PLAYER_WALL_R, s, player.y, player.y + PLAYER_WALL_H));
+    }
+
+    function movePlayerTo(nx, nz) {
+      const cx = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, nx));
+      const cz = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, nz));
+      // Already stuck inside a wall (e.g. one built on top of you)? Let the player walk out.
+      if (playerBlockedAt(player.x, player.z) || !playerBlockedAt(cx, cz)) {
+        player.x = cx; player.z = cz;
+      } else if (!playerBlockedAt(cx, player.z)) {
+        player.x = cx;                       // slide along the wall
+      } else if (!playerBlockedAt(player.x, cz)) {
+        player.z = cz;
+      }
+    }
+
+    // ---------- Wall editing (3x3 grid, like Fortnite) ----------
+    let editState = null;
+    const editPanel = document.getElementById("edit-panel");
+
+    const editHighlight = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(WALL_WIDTH + 0.12, WALL_HEIGHT + 0.12, WALL_THICKNESS + 0.12)),
+      new THREE.LineBasicMaterial({ color: 0xfacc15 })
+    );
+    editHighlight.visible = false;
+    scene.add(editHighlight);
+
+    // 3x3 grid drawn right on the wall being edited. Blue = solid, red = open.
+    const editOverlay = new THREE.Group();
+    editOverlay.visible = false;
+    scene.add(editOverlay);
+    const editCellMeshes = [];
+    const editCellGeo = new THREE.PlaneGeometry(WALL_CELL_W - 0.1, WALL_CELL_H - 0.1);
+    const editCellEdges = new THREE.EdgesGeometry(editCellGeo);
+    const editLineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false });
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8, transparent: true, opacity: 0.35,
+          side: THREE.DoubleSide, depthTest: false, depthWrite: false
+        });
+        const cell = new THREE.Mesh(editCellGeo, mat);
+        cell.position.set(-WALL_HALF_X + (c + 0.5) * WALL_CELL_W, (r + 0.5) * WALL_CELL_H, 0);
+        cell.renderOrder = 20;
+        cell.userData.idx = r * 3 + c;
+        const border = new THREE.LineSegments(editCellEdges, editLineMat);
+        border.renderOrder = 21;
+        cell.add(border);
+        editOverlay.add(cell);
+        editCellMeshes.push(cell);
+      }
+    }
+
+    function refreshEditOverlay() {
+      for (const m of editCellMeshes) {
+        const solid = !!editState.temp[m.userData.idx];
+        const hover = editState.hover === m.userData.idx;
+        m.material.color.setHex(solid ? 0x38bdf8 : 0xef4444);
+        m.material.opacity = (solid ? 0.3 : 0.4) + (hover ? 0.3 : 0);
+      }
+    }
+
+    function setEditCell(idx) {
+      if (editState.temp[idx] === editState.paint) return;
+      editState.temp[idx] = editState.paint;
+      refreshEditOverlay();
+      fillWallGroup(editState.s.mesh, editState.temp); // live preview
+    }
+
+    // Which square of the wall is under the mouse? (-1 if none)
+    const editPickNDC = new THREE.Vector2();
+    function pickEditCell(clientX, clientY) {
+      editPickNDC.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
+      raycaster.setFromCamera(editPickNDC, camera);
+      const hits = raycaster.intersectObjects(editCellMeshes, false);
+      return hits.length ? hits[0].object.userData.idx : -1;
+    }
+
+    window.addEventListener("mousedown", (e) => {
+      if (!editState || e.button !== 0) return;
+      if (e.target.closest && e.target.closest("#edit-panel")) return;
+      const idx = pickEditCell(e.clientX, e.clientY);
+      if (idx < 0) return;
+      editState.paint = !editState.temp[idx];
+      editState.painting = true;
+      setEditCell(idx);
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!editState) return;
+      const idx = pickEditCell(e.clientX, e.clientY);
+      if (idx !== editState.hover) {
+        editState.hover = idx;
+        refreshEditOverlay();
+      }
+      if (editState.painting && idx >= 0) setEditCell(idx);
+    });
+    window.addEventListener("mouseup", () => { if (editState) editState.painting = false; });
+
+    function findEditTarget() {
+      const near = structures.filter((s) => Math.hypot(s.x - player.x, s.z - player.z) <= 14);
+      if (!near.length) return null;
+      const aim = getAimGroundPoint();
+      let best = null;
+      let bestD = 6;
+      for (const s of near) {
+        const d = Math.hypot(s.x - aim.x, s.z - aim.z);
+        if (d < bestD) { bestD = d; best = s; }
+      }
+      if (best) return best;
+      bestD = 8;
+      for (const s of near) {
+        const d = Math.hypot(s.x - player.x, s.z - player.z);
+        if (d < bestD) { bestD = d; best = s; }
+      }
+      return best;
+    }
+
+    function startEdit() {
+      if (editState) return;
+      const s = findEditTarget();
+      if (!s) { showToast("No wall nearby to edit!"); return; }
+      mouseDown = false;
+      if (document.pointerLockElement) document.exitPointerLock();
+      const { lz } = worldToWallLocal(player.x, player.z, s);
+      editState = { s, temp: s.cells.slice(), painting: false, paint: false, hover: -1 };
+      editHighlight.position.set(s.x, WALL_HEIGHT / 2, s.z);
+      editHighlight.rotation.y = s.yaw;
+      editHighlight.visible = true;
+      // Draw the grid on whichever face of the wall the player is standing at.
+      const side = lz < 0 ? -1 : 1;
+      editOverlay.position.set(s.x, 0, s.z);
+      editOverlay.rotation.y = s.yaw;
+      for (const m of editCellMeshes) m.position.z = side * (WALL_HALF_Z + 0.05);
+      editOverlay.visible = true;
+      editOverlay.updateMatrixWorld(true);
+      refreshEditOverlay();
+      editPanel.style.display = "block";
+      showToast("Editing wall — click squares, G to confirm");
+    }
+
+    function closeEditUI() {
+      editPanel.style.display = "none";
+      editHighlight.visible = false;
+      editOverlay.visible = false;
+    }
+
+    // Put the mouse back into look-around mode after editing (first person only).
+    function relockMouse() {
+      if (!firstPerson || !matchStarted || gameOver || busPhase) return;
+      const el = renderer.domElement;
+      if (document.pointerLockElement === el || !el.requestPointerLock) return;
+      try {
+        const res = el.requestPointerLock();
+        if (res && res.catch) res.catch(() => {});
+      } catch (_) {}
+    }
+
+    function confirmEdit() {
+      const st = editState;
+      if (!st) return;
+      editState = null;
+      closeEditUI();
+      relockMouse();
+      if (!st.temp.some(Boolean)) {
+        const idx = structures.indexOf(st.s);
+        if (idx >= 0) removeStructureAt(idx);
+        showToast("Wall removed");
+        return;
+      }
+      st.s.cells = st.temp.slice();
+      fillWallGroup(st.s.mesh, st.s.cells);
+      showToast("Wall edited!");
+    }
+
+    function cancelEdit(relock = false) {
+      const st = editState;
+      if (!st) return;
+      editState = null;
+      closeEditUI();
+      fillWallGroup(st.s.mesh, st.s.cells);
+      if (relock === true) relockMouse();
+    }
+
+    document.getElementById("edit-reset").addEventListener("click", () => {
+      if (!editState) return;
+      editState.temp.fill(true);
+      refreshEditOverlay();
+      fillWallGroup(editState.s.mesh, editState.temp);
+    });
+    document.getElementById("edit-cancel").addEventListener("click", () => cancelEdit(true));
+    document.getElementById("edit-confirm").addEventListener("click", confirmEdit);
+
+    function collectPickups(radius, announceFull) {
       for (let i = pickups.length - 1; i >= 0; i--) {
         const p = pickups[i];
-        if (Math.hypot(p.x - player.x, p.z - player.z) < 5.0) {
-          if (p.kind === "shield") {
-            player.shield = Math.min(100, player.shield + 50);
-            showToast("+50 Shield (Blue Gem)!");
-          } else {
-            player.hp = Math.min(100, player.hp + 40);
-            showToast("+40 Health (Green Gem)!");
-          }
-          scene.remove(p.mesh);
-          pickups.splice(i, 1);
-          return;
+        if (Math.hypot(p.x - player.x, p.z - player.z) >= radius) continue;
+        if (p.kind === "shield") {
+          if (player.shield >= 100) { if (announceFull) showToast("Shield already full!"); continue; }
+          player.shield = Math.min(100, player.shield + 50);
+          showToast("+50 Shield (Blue Gem)!");
+        } else {
+          if (player.hp >= 100) { if (announceFull) showToast("Health already full!"); continue; }
+          player.hp = Math.min(100, player.hp + 50);
+          showToast("+50 Health (Green Gem)!");
         }
+        scene.remove(p.mesh);
+        pickups.splice(i, 1);
+        return true;
       }
+      return false;
+    }
+
+    function interactNearby() {
+      if (collectPickups(5.0, true)) return;
       for (let i = trees.length - 1; i >= 0; i--) {
         const t = trees[i];
         if (Math.hypot(t.x - player.x, t.z - player.z) < 5.8) {
@@ -1089,9 +1664,15 @@
     }
 
     function endGame(won) {
+      cancelEdit();
       gameOver = true;
       mouseDown = false;
       ghostWallMesh.visible = false;
+      battleBusGroup.visible = false;
+      parachuteGroup.visible = false;
+      busPhase = false;
+      parachuting = false;
+      keysReset();
       if (document.pointerLockElement) document.exitPointerLock();
 
       const previousStreak = winStreak;
@@ -1204,20 +1785,38 @@
       });
 
       const sc = toMini(storm.x, storm.z);
-      const sr = (storm.radius / WORLD_HALF) * (w / 2 - 6);
+      const mScale = (w / 2 - 6) / WORLD_HALF;
+
+      // Trace the safe-zone outline (circle, square or triangle) on the minimap.
+      const traceStorm = () => {
+        if (storm.shape === "circle") {
+          const r = Math.max(2, storm.radius * mScale);
+          miniCtx.moveTo(sc.x + r, sc.y);
+          miniCtx.arc(sc.x, sc.y, r, 0, Math.PI * 2);
+        } else {
+          const c = Math.cos(storm.rot);
+          const sn = Math.sin(storm.rot);
+          stormPolyPoints(storm.shape, Math.max(1, storm.radius)).forEach(([lx, lz], i) => {
+            const px = sc.x + (lx * c + lz * sn) * mScale;
+            const py = sc.y + (-lx * sn + lz * c) * mScale;
+            if (i === 0) miniCtx.moveTo(px, py); else miniCtx.lineTo(px, py);
+          });
+        }
+        miniCtx.closePath();
+      };
 
       miniCtx.save();
       miniCtx.beginPath();
       miniCtx.rect(0, 0, w, h);
-      miniCtx.arc(sc.x, sc.y, Math.max(1, sr), 0, Math.PI * 2, true);
+      traceStorm();
       miniCtx.fillStyle = "rgba(192, 132, 252, 0.16)";
-      miniCtx.fill();
+      miniCtx.fill("evenodd");
       miniCtx.restore();
 
       miniCtx.strokeStyle = "#c084fc";
       miniCtx.lineWidth = 1.8;
       miniCtx.beginPath();
-      miniCtx.arc(sc.x, sc.y, Math.max(2, sr), 0, Math.PI * 2);
+      traceStorm();
       miniCtx.stroke();
 
       miniCtx.fillStyle = "#f87171";
@@ -1247,57 +1846,83 @@
         if (toastTimer <= 0) toastEl.style.opacity = "0";
       }
 
-      if (firstPerson) {
-        const fwdX = -Math.sin(player.yaw);
-        const fwdZ = -Math.cos(player.yaw);
-        const rightX = Math.cos(player.yaw);
-        const rightZ = -Math.sin(player.yaw);
-        let moveFwd = 0, moveRight = 0;
-        if (keys["w"] || keys["arrowup"]) moveFwd += 1;
-        if (keys["s"] || keys["arrowdown"]) moveFwd -= 1;
-        if (keys["d"] || keys["arrowright"]) moveRight += 1;
-        if (keys["a"] || keys["arrowleft"]) moveRight -= 1;
+      // Move the Battle Bus across the island while the player is aboard.
+      if (busPhase) {
+        busProgress += BUS_SPEED * dt;
+        battleBusGroup.position.x = busProgress;
+        battleBusGroup.position.y = BUS_HEIGHT + Math.sin(performance.now() * 0.0018) * 0.25;
+        player.x = busProgress;
+        player.y = battleBusGroup.position.y + 2.1;
+        player.z = 0;
+        player.vy = 0;
 
-        if (moveFwd || moveRight) {
-          const len = Math.hypot(moveFwd, moveRight);
-          const vx = (fwdX * (moveFwd / len) + rightX * (moveRight / len)) * player.speed;
-          const vz = (fwdZ * (moveFwd / len) + rightZ * (moveRight / len)) * player.speed;
-          const nx = player.x + vx * dt;
-          const nz = player.z + vz * dt;
-          if (!structures.some((s) => circleHitsWall(nx, nz, player.r, s, player.y, player.y + 3.2))) {
-            player.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, nx));
-            player.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, nz));
-          }
-        }
-      } else {
-        let mx = 0, mz = 0;
-        if (keys["w"] || keys["arrowup"]) mz -= 1;
-        if (keys["s"] || keys["arrowdown"]) mz += 1;
-        if (keys["a"] || keys["arrowleft"]) mx -= 1;
-        if (keys["d"] || keys["arrowright"]) mx += 1;
-
-        if (mx || mz) {
-          const len = Math.hypot(mx, mz);
-          const nx = player.x + (mx / len) * player.speed * dt;
-          const nz = player.z + (mz / len) * player.speed * dt;
-          if (!structures.some((s) => circleHitsWall(nx, nz, player.r, s, player.y, player.y + 3.2))) {
-            player.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, nx));
-            player.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, nz));
-          }
+        // Automatically jump if the bus reaches the end of its flight path.
+        if (busProgress >= BUS_END_X) {
+          jumpOutOfBus();
         }
       }
 
-      player.vy -= 26 * dt;
-      player.y += player.vy * dt;
-      if (player.y <= 0) {
-        player.y = 0;
-        player.vy = 0;
-        player.onGround = true;
+      // Player movement is disabled while still standing on the Battle Bus.
+      if (!busPhase) {
+        if (firstPerson) {
+          const fwdX = -Math.sin(player.yaw);
+          const fwdZ = -Math.cos(player.yaw);
+          const rightX = Math.cos(player.yaw);
+          const rightZ = -Math.sin(player.yaw);
+          let moveFwd = 0, moveRight = 0;
+          if (keys["w"] || keys["arrowup"]) moveFwd += 1;
+          if (keys["s"] || keys["arrowdown"]) moveFwd -= 1;
+          if (keys["d"] || keys["arrowright"]) moveRight += 1;
+          if (keys["a"] || keys["arrowleft"]) moveRight -= 1;
+
+          if (moveFwd || moveRight) {
+            const len = Math.hypot(moveFwd, moveRight);
+            const vx = (fwdX * (moveFwd / len) + rightX * (moveRight / len)) * player.speed;
+            const vz = (fwdZ * (moveFwd / len) + rightZ * (moveRight / len)) * player.speed;
+            const nx = player.x + vx * dt;
+            const nz = player.z + vz * dt;
+            movePlayerTo(nx, nz);
+          }
+        } else {
+          let mx = 0, mz = 0;
+          if (keys["w"] || keys["arrowup"]) mz -= 1;
+          if (keys["s"] || keys["arrowdown"]) mz += 1;
+          if (keys["a"] || keys["arrowleft"]) mx -= 1;
+          if (keys["d"] || keys["arrowright"]) mx += 1;
+
+          if (mx || mz) {
+            const len = Math.hypot(mx, mz);
+            const nx = player.x + (mx / len) * player.speed * dt;
+            const nz = player.z + (mz / len) * player.speed * dt;
+            movePlayerTo(nx, nz);
+          }
+        }
+
+        // Parachute slows the fall and keeps the player steerable in the air.
+        if (parachuting) {
+          player.vy = Math.max(-5.2, player.vy - 4.2 * dt);
+        } else {
+          player.vy -= 26 * dt;
+        }
+
+        player.y += player.vy * dt;
+        if (player.y <= 0) {
+          player.y = 0;
+          player.vy = 0;
+          player.onGround = true;
+          if (parachuting) {
+            parachuting = false;
+            parachuteGroup.visible = false;
+            showToast("Landed! Good luck!");
+          }
+        }
       }
 
       const aim = getAimGroundPoint();
       if (!firstPerson) {
-        player.yaw = Math.atan2(aim.x - player.x, aim.z - player.z);
+        if (!busPhase) {
+          player.yaw = Math.atan2(aim.x - player.x, aim.z - player.z);
+        }
         player.mesh.position.set(player.x, player.y, player.z);
         player.mesh.rotation.y = player.yaw;
         camera.position.lerp(new THREE.Vector3(player.x, player.y + 22, player.z + 24), 1 - Math.exp(-10 * dt));
@@ -1308,13 +1933,19 @@
         camera.rotation.x = player.pitch;
       }
 
+      // Keep the parachute above the player while they descend.
+      if (parachuting) {
+        parachuteGroup.position.set(player.x, player.y + 7.2, player.z);
+        parachuteGroup.rotation.y += dt * 0.12;
+      }
+
       const g = getGhostWall();
-      ghostWallMesh.visible = buildMode;
+      ghostWallMesh.visible = buildMode && !busPhase && !gameOver && !editState;
       ghostWallMesh.position.set(g.x, WALL_HEIGHT / 2, g.z);
       ghostWallMesh.rotation.y = g.yaw;
 
       player.fireCooldown = Math.max(0, player.fireCooldown - dt);
-      if (mouseDown) {
+      if (mouseDown && !busPhase && !parachuting && !editState) {
         if (buildMode) {
           placeWall(g, true);
         } else if (player.fireCooldown <= 0) {
@@ -1335,7 +1966,7 @@
             const spd = 62;
             spawnBullet(
               player.x + Math.sin(player.yaw) * 1.6,
-              player.y + 1.5,
+              player.y + 1.9,
               player.z + Math.cos(player.yaw) * 1.6,
               Math.sin(player.yaw) * spd,
               0,
@@ -1348,21 +1979,25 @@
       }
       viewGun.position.z += (-0.55 - viewGun.position.z) * Math.min(1, 16 * dt);
 
-      if (storm.radius > storm.minRadius) {
+      // Storm starts shrinking after the player has left the bus.
+      if (!busPhase && storm.radius > storm.minRadius) {
         storm.radius = Math.max(storm.minRadius, storm.radius - storm.shrinkSpeed * dt);
       }
       stormRingMesh.position.set(storm.x, 0.13, storm.z);
-      stormRingMesh.scale.set(storm.radius, storm.radius, 1);
-
+      stormRingMesh.rotation.y = storm.rot;
       stormZoneMesh.position.set(storm.x, 0.08, storm.z);
+      stormZoneMesh.rotation.y = storm.rot;
       const roundedR = Math.round(storm.radius * 2) / 2;
-      if (roundedR !== lastStormRadius) {
+      if (roundedR !== lastStormRadius || storm.shape !== lastStormShape) {
         lastStormRadius = roundedR;
+        lastStormShape = storm.shape;
         stormZoneMesh.geometry.dispose();
-        stormZoneMesh.geometry = buildStormZoneGeometry(roundedR);
+        stormZoneMesh.geometry = buildStormZoneGeometry(storm.shape, roundedR);
+        stormRingMesh.geometry.dispose();
+        stormRingMesh.geometry = buildStormBandGeometry(storm.shape, roundedR);
       }
 
-      const playerOutsideStorm = Math.hypot(player.x - storm.x, player.z - storm.z) > storm.radius;
+      const playerOutsideStorm = !busPhase && stormDist(player.x, player.z) > storm.radius;
       if (playerOutsideStorm) {
         applyDamage(player, storm.dps * dt, true);
       }
@@ -1374,83 +2009,107 @@
         ? THREE.MathUtils.lerp(scene.fog.density, 0.0085, 1 - Math.exp(-5 * dt))
         : THREE.MathUtils.lerp(scene.fog.density, 0.0045, 1 - Math.exp(-5 * dt));
 
-      for (let i = bots.length - 1; i >= 0; i--) {
-        const b = bots[i];
-        if (b.hp <= 0) {
-          scene.remove(b.mesh);
-          scene.remove(b.hpBar.grp);
-          bots.splice(i, 1);
-          continue;
-        }
-
-        const target = findBotTarget(b);
-        const outsideStorm = Math.hypot(b.x - storm.x, b.z - storm.z) > storm.radius - 3;
-
-        b.wanderTimer -= dt;
-        if (b.wanderTimer <= 0) {
-          b.wanderTimer = 0.55 + Math.random() * 0.85;
-          if (outsideStorm) {
-            const toCenter = Math.atan2(storm.x - b.x, storm.z - b.z);
-            b.vx = Math.sin(toCenter) * b.speed;
-            b.vz = Math.cos(toCenter) * b.speed;
-          } else if (target && target.dist < 38) {
-            const toTarget = Math.atan2(target.x - b.x, target.z - b.z);
-            const strafe = (Math.random() < 0.5 ? 1 : -1) * 0.75;
-            const moveYaw = target.dist > 14 ? toTarget : toTarget + strafe;
-            b.vx = Math.sin(moveYaw) * b.speed * 0.85;
-            b.vz = Math.cos(moveYaw) * b.speed * 0.85;
-          } else {
-            const ang = Math.random() * Math.PI * 2;
-            b.vx = Math.cos(ang) * b.speed;
-            b.vz = Math.sin(ang) * b.speed;
+      // Bots wait until the player has jumped from the bus before attacking.
+      if (!busPhase) {
+        for (let i = bots.length - 1; i >= 0; i--) {
+          const b = bots[i];
+          if (b.hp <= 0) {
+            scene.remove(b.mesh);
+            scene.remove(b.hpBar.grp);
+            bots.splice(i, 1);
+            continue;
           }
-        }
 
-        const bx = b.x + b.vx * dt;
-        const bz = b.z + b.vz * dt;
-        if (!structures.some((s) => circleHitsWall(bx, bz, b.r, s, 0, 3.55))) {
-          b.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, bx));
-          b.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, bz));
-        }
+          const target = findBotTarget(b);
 
-        if (Math.hypot(b.x - storm.x, b.z - storm.z) > storm.radius) {
-          b.hp -= storm.dps * dt;
-        }
+          // Storm awareness: bots look ahead at where the storm will be and
+          // head for the safe zone before it catches them.
+          const distToCenter = stormDist(b.x, b.z);
+          const safeRadius = Math.max(storm.minRadius, storm.radius - 8 - storm.shrinkSpeed * 8);
+          const inStorm = distToCenter > storm.radius;
+          const inDanger = distToCenter > safeRadius;
+          const toCenterYaw = Math.atan2(storm.x - b.x, storm.z - b.z);
 
-        if (target) {
-          b.yaw = Math.atan2(target.x - b.x, target.z - b.z);
-        } else {
-          b.yaw = Math.atan2(b.vx, b.vz);
-        }
-        b.mesh.position.set(b.x, 0, b.z);
-        b.mesh.rotation.y = b.yaw;
+          // Pick a heading, but turn back toward the safe zone if it would lead out of it.
+          const steer = (yaw, scale) => {
+            const px = b.x + Math.sin(yaw) * 8;
+            const pz = b.z + Math.cos(yaw) * 8;
+            if (stormDist(px, pz) > safeRadius - 2) yaw = toCenterYaw;
+            b.vx = Math.sin(yaw) * b.speed * scale;
+            b.vz = Math.cos(yaw) * b.speed * scale;
+          };
 
-        b.hpBar.grp.position.set(b.x, 4.15, b.z);
-        updateHealthBar(b.hpBar, b.hp / b.maxHp, b.shield / b.maxShield);
+          b.wanderTimer -= dt;
+          if (inDanger) {
+            // Run for the safe zone every frame (sprint if already in the storm).
+            const sprint = inStorm ? 1.3 : 1.05;
+            b.vx = Math.sin(toCenterYaw) * b.speed * sprint;
+            b.vz = Math.cos(toCenterYaw) * b.speed * sprint;
+            b.wanderTimer = 0.3;
+          } else if (b.wanderTimer <= 0) {
+            b.wanderTimer = 0.55 + Math.random() * 0.85;
+            if (target && target.dist < 38) {
+              const toTarget = Math.atan2(target.x - b.x, target.z - b.z);
+              const strafe = (Math.random() < 0.5 ? 1 : -1) * 0.75;
+              const moveYaw = target.dist > 14 ? toTarget : toTarget + strafe;
+              steer(moveYaw, 0.85);
+            } else {
+              steer(Math.random() * Math.PI * 2, 1);
+            }
+          }
 
-        b.buildCooldown -= dt;
-        if (target && target.dist < 28 && b.buildCooldown <= 0 && structures.length < 85) {
-          const wx = Math.round((b.x + Math.sin(b.yaw) * 3.5) / 4) * 4;
-          const wz = Math.round((b.z + Math.cos(b.yaw) * 3.5) / 4) * 4;
-          placeWall({ x: wx, z: wz, type: "wall", mat: "wood", yaw: b.yaw }, false);
-          b.buildCooldown = 3.2 + Math.random() * 2;
-        }
+          const bx = b.x + b.vx * dt;
+          const bz = b.z + b.vz * dt;
+          const botFree = (x, z) =>
+            !treeBlockedAt(x, z, 0.6, 0) &&
+            !structures.some((s) => circleHitsWall(x, z, b.r, s, 0, WALL_HEIGHT));
+          if (botFree(bx, bz)) {
+            b.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, bx));
+            b.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, bz));
+          } else if (botFree(bx, b.z)) {
+            b.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, bx));   // slide around the obstacle
+          } else if (botFree(b.x, bz)) {
+            b.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, bz));
+          }
 
-        b.fireCooldown -= dt;
-        if (target && target.dist < 48 && b.fireCooldown <= 0 && target.dist > 0.1) {
-          const spd = 36 + (roundNumber - 1) * 1.5;
-          const aimYaw = b.yaw + (Math.random() - 0.5) * b.spread;
-          spawnBullet(
-            b.x + Math.sin(aimYaw) * 1.4,
-            1.6,
-            b.z + Math.cos(aimYaw) * 1.4,
-            Math.sin(aimYaw) * spd,
-            0,
-            Math.cos(aimYaw) * spd,
-            b,
-            b.dmg
-          );
-          b.fireCooldown = b.fireIntervalBase * (0.8 + Math.random() * 0.45);
+          if (stormDist(b.x, b.z) > storm.radius) {
+            b.hp -= storm.dps * dt;
+          }
+
+          if (target) {
+            b.yaw = Math.atan2(target.x - b.x, target.z - b.z);
+          } else {
+            b.yaw = Math.atan2(b.vx, b.vz);
+          }
+          b.mesh.position.set(b.x, 0, b.z);
+          b.mesh.rotation.y = b.yaw;
+
+          b.hpBar.grp.position.set(b.x, 4.15, b.z);
+          updateHealthBar(b.hpBar, b.hp / b.maxHp, b.shield / b.maxShield);
+
+          b.buildCooldown -= dt;
+          if (target && target.dist < 28 && b.buildCooldown <= 0 && structures.length < 85) {
+            const e = snapWallToEdge(b.x + Math.sin(b.yaw) * 3.5, b.z + Math.cos(b.yaw) * 3.5, false);
+            placeWall({ x: e.x, z: e.z, type: "wall", mat: "wood", yaw: e.yaw, key: e.key }, false);
+            b.buildCooldown = 3.2 + Math.random() * 2;
+          }
+
+          b.fireCooldown -= dt;
+          if (target && target.dist < 48 && b.fireCooldown <= 0 && target.dist > 0.1) {
+            const spd = 36 + (roundNumber - 1) * 1.5;
+            const aimYaw = b.yaw + (Math.random() - 0.5) * b.spread;
+            spawnBullet(
+              b.x + Math.sin(aimYaw) * 1.4,
+              1.9,
+              b.z + Math.cos(aimYaw) * 1.4,
+              Math.sin(aimYaw) * spd,
+              0,
+              Math.cos(aimYaw) * spd,
+              b,
+              b.dmg
+            );
+            b.fireCooldown = b.fireIntervalBase * (0.8 + Math.random() * 0.45);
+          }
         }
       }
 
@@ -1473,63 +2132,73 @@
         }
       }
 
-      if (bots.length === 0 && !gameOver) endGame(true);
+      if (!busPhase && bots.length === 0 && !gameOver) endGame(true);
 
       for (let i = bullets.length - 1; i >= 0; i--) {
         const bl = bullets[i];
-        bl.x += bl.vx * dt;
-        bl.y += bl.vy * dt;
-        bl.z += bl.vz * dt;
+        const steps = Math.max(1, Math.ceil((Math.hypot(bl.vx, bl.vy, bl.vz) * dt) / 0.5));
+        const sdt = dt / steps;
+        let hit = false;
+        let outOfBounds = false;
+
+        for (let st = 0; st < steps && !hit; st++) {
+          bl.x += bl.vx * sdt;
+          bl.y += bl.vy * sdt;
+          bl.z += bl.vz * sdt;
+          if (bl.y < 0) { outOfBounds = true; break; }
+
+          // Bullets only hit the solid squares of a wall, so open squares let them through.
+          for (let sIdx = structures.length - 1; sIdx >= 0; sIdx--) {
+            const s = structures[sIdx];
+            if (circleHitsWall(bl.x, bl.z, 0.26, s, bl.y - 0.26, bl.y + 0.26)) {
+              s.hp -= bl.dmg;
+              if (s.hp <= 0) removeStructureAt(sIdx);
+              hit = true;
+              break;
+            }
+          }
+          if (hit) break;
+
+          if (bl.owner === "player") {
+            for (const b of bots) {
+              if (b.hp > 0 && Math.hypot(bl.x - b.x, bl.z - b.z) < b.r + 0.55 && bl.y >= 0 && bl.y <= 3.7) {
+                const wasAlive = b.hp > 0;
+                applyDamage(b, bl.dmg, false);
+                if (wasAlive && b.hp <= 0) {
+                  elims++;
+                  showToast(`You eliminated ${b.name}!`);
+                }
+                hit = true;
+                break;
+              }
+            }
+          } else {
+            for (const b of bots) {
+              if (b !== bl.owner && b.hp > 0 && Math.hypot(bl.x - b.x, bl.z - b.z) < b.r + 0.55 && bl.y >= 0 && bl.y <= 3.7) {
+                const wasAlive = b.hp > 0;
+                applyDamage(b, bl.dmg, false);
+                if (wasAlive && b.hp <= 0) {
+                  showToast(`${bl.owner.name} eliminated ${b.name}`);
+                }
+                hit = true;
+                break;
+              }
+            }
+            if (!hit && Math.hypot(bl.x - player.x, bl.z - player.z) < player.r + 0.45 && bl.y >= player.y && bl.y <= player.y + 3.2) {
+              applyDamage(player, bl.dmg, true);
+              hit = true;
+            }
+          }
+        }
+
         bl.mesh.position.set(bl.x, bl.y, bl.z);
         bl.life -= dt;
-        if (bl.life <= 0 || bl.y < 0) { scene.remove(bl.mesh); bullets.splice(i, 1); continue; }
-
-        let hit = false;
-        for (let sIdx = structures.length - 1; sIdx >= 0; sIdx--) {
-          const s = structures[sIdx];
-          if (circleHitsWall(bl.x, bl.z, 0.26, s, bl.y - 0.26, bl.y + 0.26)) {
-            s.hp -= bl.dmg;
-            if (s.hp <= 0) removeStructureAt(sIdx);
-            hit = true;
-            break;
-          }
-        }
-        if (hit) { scene.remove(bl.mesh); bullets.splice(i, 1); continue; }
-
-        if (bl.owner === "player") {
-          for (const b of bots) {
-            if (b.hp > 0 && Math.hypot(bl.x - b.x, bl.z - b.z) < b.r + 0.55 && bl.y >= 0 && bl.y <= 3.7) {
-              const wasAlive = b.hp > 0;
-              applyDamage(b, bl.dmg, false);
-              if (wasAlive && b.hp <= 0) {
-                elims++;
-                showToast(`You eliminated ${b.name}!`);
-              }
-              hit = true;
-              break;
-            }
-          }
-        } else {
-          for (const b of bots) {
-            if (b !== bl.owner && b.hp > 0 && Math.hypot(bl.x - b.x, bl.z - b.z) < b.r + 0.55 && bl.y >= 0 && bl.y <= 3.7) {
-              const wasAlive = b.hp > 0;
-              applyDamage(b, bl.dmg, false);
-              if (wasAlive && b.hp <= 0) {
-                showToast(`${bl.owner.name} eliminated ${b.name}`);
-              }
-              hit = true;
-              break;
-            }
-          }
-          if (!hit && Math.hypot(bl.x - player.x, bl.z - player.z) < player.r + 0.45 && bl.y >= player.y && bl.y <= player.y + 3.2) {
-            applyDamage(player, bl.dmg, true);
-            hit = true;
-          }
-        }
-        if (hit) { scene.remove(bl.mesh); bullets.splice(i, 1); }
+        if (hit || outOfBounds || bl.life <= 0) { scene.remove(bl.mesh); bullets.splice(i, 1); }
       }
 
+      if (editState && !structures.includes(editState.s)) cancelEdit();
       for (const pk of pickups) pk.mesh.rotation.y += 2.2 * dt;
+      if (!busPhase && !parachuting) collectPickups(2.8, false);
 
       const aliveBots = bots.filter((b) => b.hp > 0).length;
       document.getElementById("round-label").textContent = `Round: ${roundNumber}`;
@@ -1537,15 +2206,20 @@
       document.getElementById("alive-count").textContent = `Alive: ${aliveBots + 1}`;
       document.getElementById("elim-count").textContent = `Eliminations: ${elims}`;
       document.getElementById("streak-count").textContent = `Streak: ${winStreak}`;
-      document.getElementById("storm-status").textContent =
-        storm.radius > storm.minRadius ? `Storm shrinking (${Math.round(storm.radius)}m)` : "Storm at minimum";
+      document.getElementById("storm-status").textContent = busPhase
+        ? `🚌 BATTLE BUS — PRESS SPACE TO JUMP OUT! (${STORM_SHAPES[storm.shape].label} storm)`
+        : parachuting
+          ? "🪂 PARACHUTE OPEN — STEER WITH WASD!"
+          : storm.radius > storm.minRadius
+            ? `${STORM_SHAPES[storm.shape].label} storm shrinking (${Math.round(storm.radius)}m)`
+            : "Storm at minimum";
       document.getElementById("wood-count").textContent = player.mats.wood;
       document.getElementById("brick-count").textContent = player.mats.brick;
       document.getElementById("metal-count").textContent = player.mats.metal;
 
       const badge = document.getElementById("mode-badge");
-      badge.textContent = buildMode ? "BUILD (WALL)" : "COMBAT";
-      badge.className = `mode-badge ${buildMode ? "mode-build" : "mode-combat"}`;
+      badge.textContent = busPhase ? "BATTLE BUS" : (editState ? "EDIT WALL" : (buildMode ? "BUILD (WALL)" : "COMBAT"));
+      badge.className = `mode-badge ${editState || (buildMode && !busPhase) ? "mode-build" : "mode-combat"}`;
 
       document.getElementById("slot-1").className = `slot ${buildMat === "wood" ? "active" : ""}`;
       document.getElementById("slot-2").className = `slot ${buildMat === "brick" ? "active" : ""}`;
