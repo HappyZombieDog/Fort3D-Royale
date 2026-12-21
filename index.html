@@ -119,16 +119,17 @@
     .diff-group {
       display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
     }
-    .diff-btn {
+    .diff-btn, .map-btn {
       padding: 11px 20px; border-radius: 10px; font-size: 14px; font-weight: 800;
       background: rgba(15, 23, 42, 0.9); color: #e2e8f0;
       border: 2px solid rgba(148, 163, 184, 0.35); cursor: pointer; transition: all 0.15s ease;
     }
-    .diff-btn:hover { border-color: #93c5fd; }
-    .diff-btn.selected {
+    .diff-btn:hover, .map-btn:hover { border-color: #93c5fd; }
+    .diff-btn.selected, .map-btn.selected {
       background: rgba(59, 130, 246, 0.3); border-color: #facc15; color: #fef08a;
       box-shadow: 0 0 18px rgba(250, 204, 21, 0.25);
     }
+    .menu-label { font-size: 12px; font-weight: 800; letter-spacing: 0.14em; color: #94a3b8; text-transform: uppercase; margin-bottom: -8px; }
     .diff-desc {
       font-size: 13px; color: #93c5fd; font-weight: 600; min-height: 20px;
     }
@@ -207,6 +208,7 @@
         <div class="stat-row">
           <span id="round-label">Round: 1</span>
           <span id="diff-label" class="diff-pill">Normal</span>
+          <span id="map-label" class="diff-pill">Flat Island</span>
           <span id="alive-count">Alive: 11</span>
           <span id="elim-count">Eliminations: 0</span>
           <span id="streak-count" class="streak-pill">Streak: 0</span>
@@ -250,7 +252,7 @@
       <div class="panel controls-hint">
         <strong>T</strong>: Toggle 1st / 3rd Person &nbsp;|&nbsp; <strong>WASD</strong>: Move &nbsp;|&nbsp; <strong>Space</strong>: Jump / Jump out<br />
         <strong>Left Click</strong>: Shoot / Place Wall &nbsp;|&nbsp; <strong>B</strong>: Build Mode<br />
-        <strong>R</strong>: Rotate Wall &nbsp;|&nbsp; <strong>E</strong>: Harvest / Loot &nbsp;|&nbsp; <strong>G</strong>: Edit Wall (3x3)<br />
+        <strong>R</strong>: Rotate Wall &nbsp;|&nbsp; <strong>E</strong>: Loot &nbsp;|&nbsp; <strong>G</strong>: Edit Wall (3x3)<br />
         <strong>1 / 2 / 3</strong>: Wood / Brick / Metal
       </div>
     </div>
@@ -275,6 +277,16 @@
       <button type="button" class="diff-btn" data-diff="hard" onclick="selectDifficulty('hard')">Hard</button>
     </div>
     <div id="diff-desc" class="diff-desc">Balanced bot speed, accuracy, and damage.</div>
+    <div class="menu-label">Choose a map</div>
+    <div class="diff-group">
+      <button type="button" class="map-btn selected" data-map="flat" onclick="selectMap('flat')">Flat Island</button>
+      <button type="button" class="map-btn" data-map="hilly" onclick="selectMap('hilly')">Hilly Highlands</button>
+      <button type="button" class="map-btn" data-map="twin" onclick="selectMap('twin')">Twin Storms</button>
+      <button type="button" class="map-btn" data-map="mountain" onclick="selectMap('mountain')">Mountain Peak</button>
+      <button type="button" class="map-btn" data-map="forest" onclick="selectMap('forest')">Dense Forest</button>
+      <button type="button" class="map-btn" data-map="town" onclick="selectMap('town')">Ruined Town</button>
+    </div>
+    <div id="map-desc" class="diff-desc">Open, flat ground with a random storm closing in.</div>
     <button type="button" id="play-btn" onclick="startFromMenu()">Start Match</button>
   </div>
 
@@ -284,7 +296,7 @@
     <p id="end-stats"></p>
     <div class="btn-row">
       <button id="continue-btn" onclick="continueNextRound()">Continue Playing (Next Round)</button>
-      <button id="restart-btn" onclick="openStartScreen()">Change Difficulty / New Match</button>
+      <button id="restart-btn" onclick="openStartScreen()">Change Difficulty / Map</button>
     </div>
   </div>
 
@@ -340,6 +352,26 @@
       }
     };
 
+    const MAP_CONFIG = {
+      flat:  { label: "Flat Island",     desc: "Open, flat ground with a random storm closing in." },
+      hilly: { label: "Hilly Highlands", desc: "Rolling hills and valleys. Use the high ground, but watch your aim on slopes." },
+      twin:  { label: "Twin Storms",     desc: "A second storm starts in the middle and spreads out to meet the one closing in. Stay in the shrinking ring!" },
+      mountain: { label: "Mountain Peak", desc: "One huge mountain rises from the middle of the map. Fight for the summit or stalk the slopes." },
+      forest:   { label: "Dense Forest",  desc: "Thick woods and heavy fog. Plenty of wood and cover, but you can't see far." },
+      town:     { label: "Ruined Town",   desc: "Abandoned houses with doors and windows, and loot inside. Perfect for close fights." }
+    };
+    let selectedMap = "flat";
+    let activeMap = "flat";
+
+    function selectMap(mapKey) {
+      if (!MAP_CONFIG[mapKey]) return;
+      selectedMap = mapKey;
+      document.querySelectorAll(".map-btn").forEach((btn) => {
+        btn.classList.toggle("selected", btn.dataset.map === mapKey);
+      });
+      document.getElementById("map-desc").textContent = MAP_CONFIG[mapKey].desc;
+    }
+
     let selectedDifficulty = "normal";
     let activeDifficulty = "normal";
     let matchStarted = false;
@@ -375,10 +407,11 @@
 
     function startFromMenu() {
       activeDifficulty = selectedDifficulty;
+      activeMap = selectedMap;
       matchStarted = true;
       document.getElementById("start-screen").style.display = "none";
       setupRound(false);
-      showToast(`${STORM_SHAPES[storm.shape].label} storm! Battle Bus incoming - press SPACE to jump out!`);
+      showToast(`${stormLabel()} storm! Battle Bus incoming - press SPACE to jump out!`);
     }
 
     const wrap = document.getElementById("game-wrap");
@@ -434,7 +467,7 @@
     // -------------------------------------------------------
     // BATTLE BUS: blue bus, balloon, ropes and wheels
     // -------------------------------------------------------
-    const BUS_HEIGHT = 30;
+    let BUS_HEIGHT = 30;
     const BUS_START_X = -130;
     const BUS_END_X = 132;
     const BUS_SPEED = 15;
@@ -633,26 +666,182 @@
     dirLight.shadow.camera.bottom = -d;
     scene.add(dirLight);
 
+    const GROUND_SIZE = WORLD_HALF * 2.4;
+    const GROUND_SEGMENTS = 162;
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(WORLD_HALF * 2.4, WORLD_HALF * 2.4),
-      new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 })
+      new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE, GROUND_SEGMENTS, GROUND_SEGMENTS),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
+
+    // Maps with real height: Hilly Highlands and Mountain Peak. The others are flat.
+    function hasTerrain() {
+      return activeMap === "hilly" || activeMap === "mountain";
+    }
+    const HILL_MAX_H = 8.2;
+    const MOUNTAIN_MAX_H = 48;
+    function terrainMaxH() {
+      return activeMap === "mountain" ? MOUNTAIN_MAX_H : HILL_MAX_H;
+    }
+
+    // Ground height at a world position.
+    function terrainH(x, z) {
+      if (activeMap === "hilly") {
+        const h = 3.6 +
+          3.0 * Math.sin(x * 0.05 + 0.4) * Math.cos(z * 0.045 - 0.3) +
+          1.5 * Math.sin(x * 0.11 + 1.3) * Math.sin(z * 0.1 + 0.7);
+        return Math.max(0, h);
+      }
+      if (activeMap === "mountain") {
+        // One big rounded mountain in the middle with gentle ripples everywhere.
+        const peak = 45 * Math.exp(-(x * x + z * z) / (2 * 55 * 55));
+        const ripples = 1.2 * (1 + Math.sin(x * 0.08 + 0.5) * Math.cos(z * 0.07));
+        return Math.max(0, peak + ripples);
+      }
+      return 0;
+    }
+
+    const GROUND_LOW = new THREE.Color(0x3f7d16);
+    const GROUND_HIGH = new THREE.Color(0xa3a56a);
+    const GROUND_FLAT = new THREE.Color(0x4d7c0f);
+    const GROUND_FOREST = new THREE.Color(0x2f5a1b);
+    const GROUND_TOWN = new THREE.Color(0x7d8591);
+    const MTN_GRASS = new THREE.Color(0x3f7d16);
+    const MTN_ROCK = new THREE.Color(0x7b7468);
+    const MTN_STONE = new THREE.Color(0xa09b92);
+    const MTN_SNOW = new THREE.Color(0xf1f5f9);
+    let builtMap = "";
+    function rebuildGround() {
+      const geo = ground.geometry;
+      const pos = geo.attributes.position;
+      if (!geo.attributes.color) geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
+      const col = geo.attributes.color;
+      const tmp = new THREE.Color();
+      const maxH = terrainMaxH();
+      for (let i = 0; i < pos.count; i++) {
+        // The plane is rotated -90deg about X: local (x, y, z) -> world (x, z, -y).
+        const h = terrainH(pos.getX(i), -pos.getY(i));
+        pos.setZ(i, h);
+        if (activeMap === "hilly") {
+          tmp.copy(GROUND_LOW).lerp(GROUND_HIGH, Math.min(1, h / maxH));
+        } else if (activeMap === "mountain") {
+          const t = Math.min(1, h / maxH);
+          if (t < 0.3) tmp.copy(MTN_GRASS).lerp(MTN_ROCK, t / 0.3);
+          else if (t < 0.65) tmp.copy(MTN_ROCK).lerp(MTN_STONE, (t - 0.3) / 0.35);
+          else tmp.copy(MTN_STONE).lerp(MTN_SNOW, Math.min(1, (t - 0.65) / 0.25));
+        } else if (activeMap === "forest") {
+          tmp.copy(GROUND_FOREST);
+        } else if (activeMap === "town") {
+          tmp.copy(GROUND_TOWN);
+        } else {
+          tmp.copy(GROUND_FLAT);
+        }
+        col.setXYZ(i, tmp.r, tmp.g, tmp.b);
+      }
+      pos.needsUpdate = true;
+      col.needsUpdate = true;
+      geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+      builtMap = activeMap;
+    }
+
+    function applyMap() {
+      if (builtMap !== activeMap) rebuildGround();
+      grid.visible = !hasTerrain() && activeMap !== "forest";
+    }
 
     const grid = new THREE.GridHelper(WORLD_HALF * 2, 68, 0xffffff, 0xffffff);
     grid.material.opacity = 0.16;
     grid.material.transparent = true;
     grid.position.y = 0.03;
     scene.add(grid);
+    rebuildGround();
 
+    // Terrain maps: the storm is drawn straight onto the ground with a shader, so it hugs every hill.
+    // (Flat maps keep using the simple flat storm sheets below.)
+    const stormOverlay = new THREE.Mesh(
+      ground.geometry,   // shares the ground's shape, so it always matches the hills
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+        uniforms: {
+          uCenter: { value: new THREE.Vector2() },
+          uRot: { value: 0 },
+          uShape: { value: 0 },
+          uRadius: { value: 100 },
+          uInner: { value: -1 },
+          uBand: { value: 1.5 }
+        },
+        vertexShader: `
+          varying vec3 vWorld;
+          void main() {
+            vec3 p = position + normal * 0.08;
+            vWorld = (modelMatrix * vec4(p, 1.0)).xyz;
+            gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec2 uCenter;
+          uniform float uRot;
+          uniform float uShape;
+          uniform float uRadius;
+          uniform float uInner;
+          uniform float uBand;
+          varying vec3 vWorld;
+
+          // Same distance measure as the game code: "<= radius" means inside the safe zone.
+          float stormDist(vec2 p) {
+            vec2 dp = p - uCenter;
+            if (uShape < 0.5) return length(dp);
+            float c = cos(uRot);
+            float s = sin(uRot);
+            vec2 l = vec2(dp.x * c - dp.y * s, dp.x * s + dp.y * c);
+            if (uShape < 1.5) return max(abs(l.x), abs(l.y));
+            float m = -1e9;
+            for (int k = 0; k < 3; k++) {
+              float ang = 1.5707963 + float(k) * 2.0943951;
+              m = max(m, l.x * cos(ang) + l.y * sin(ang));
+            }
+            return 2.0 * m;
+          }
+
+          void main() {
+            float d = stormDist(vWorld.xz);
+            vec3 col = vec3(0.0);
+            float a = 0.0;
+            if (d > uRadius) {                       // closing storm
+              col = vec3(0.752, 0.518, 0.988); a = 0.16;
+            } else if (d > uRadius - uBand) {        // its bright edge
+              col = vec3(0.659, 0.333, 0.969); a = 0.75;
+            }
+            if (uInner > 0.0) {
+              if (d < uInner) {                      // inner storm (Twin Storms)
+                col = vec3(0.984, 0.443, 0.522); a = 0.22;
+              } else if (d < uInner + uBand) {
+                col = vec3(0.937, 0.267, 0.267); a = 0.78;
+              }
+            }
+            if (a <= 0.0) discard;
+            gl_FragColor = vec4(col, a);
+          }
+        `
+      })
+    );
+    stormOverlay.rotation.x = -Math.PI / 2;
+    stormOverlay.renderOrder = 5;
+    stormOverlay.visible = false;
+    scene.add(stormOverlay);
     // Three storm types, picked at random each round. "size" is the circle's radius, the square's
     // half-width, or the triangle's corner distance; the storm shrinks until it reaches "min".
     const STORM_SHAPES = {
-      circle:   { label: "Circle",   start: 122, min: 14, speed: 1.8,  band: 1.5 },
-      square:   { label: "Square",   start: 105, min: 12, speed: 1.55, band: 1.5 },
-      triangle: { label: "Triangle", start: 190, min: 28, speed: 2.7,  band: 3.0 }
+      circle:   { label: "Circle",   start: 122, min: 14, speed: 1.8,  band: 1.5, twinOuterMin: 62,  twinInnerMax: 50 },
+      square:   { label: "Square",   start: 105, min: 12, speed: 1.55, band: 1.5, twinOuterMin: 54,  twinInnerMax: 42 },
+      triangle: { label: "Triangle", start: 190, min: 28, speed: 2.7,  band: 3.0, twinOuterMin: 124, twinInnerMax: 100 }
     };
 
     // Corner points (x, z) of the square / triangle before rotation.
@@ -719,6 +908,33 @@
     );
     stormRingMesh.position.y = 0.13;
     scene.add(stormRingMesh);
+
+    // Twin Storms: a second storm grows out from the middle toward the one closing in.
+    function buildInnerZoneGeometry(type, size) {
+      const geo = new THREE.ShapeGeometry(stormPath(THREE.Shape, type, size), 72);
+      geo.rotateX(-Math.PI / 2);
+      return geo;
+    }
+    function buildInnerBandGeometry(type, size) {
+      const outer = stormPath(THREE.Shape, type, size + STORM_SHAPES[type].band);
+      outer.holes.push(stormPath(THREE.Path, type, size));
+      const geo = new THREE.ShapeGeometry(outer, 72);
+      geo.rotateX(-Math.PI / 2);
+      return geo;
+    }
+    const innerZoneMesh = new THREE.Mesh(
+      buildInnerZoneGeometry("circle", 2),
+      new THREE.MeshBasicMaterial({ color: 0xfb7185, side: THREE.DoubleSide, transparent: true, opacity: 0.2, depthWrite: false })
+    );
+    const innerBandMesh = new THREE.Mesh(
+      buildInnerBandGeometry("circle", 2),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false })
+    );
+    innerZoneMesh.visible = false;
+    innerBandMesh.visible = false;
+    scene.add(innerZoneMesh, innerBandMesh);
+    let lastInnerRadius = -1;
+    let lastInnerShape = "";
 
     function createHealthBarGroup(yOffset, width, showShield) {
       const grp = new THREE.Group();
@@ -1001,7 +1217,7 @@
       x: 0, y: 0, z: 0, vy: 0, onGround: true,
       r: 1.0, speed: 16,
       hp: 100, shield: 100,
-      mats: { wood: 80, brick: 50, metal: 30 },
+      mats: { wood: 400, brick: 300, metal: 200 },
       yaw: 0, pitch: 0, fireCooldown: 0,
       mesh: createCharacterMesh(0x3b82f6, 0x1e293b)
     };
@@ -1012,6 +1228,10 @@
       z: 0,
       shape: "circle",
       rot: 0,
+      twin: false,
+      innerRadius: 0,
+      innerMax: 0,
+      innerSpeed: 0,
       radius: 122,
       minRadius: 14,
       shrinkSpeed: 1.8,
@@ -1034,6 +1254,23 @@
         m = Math.max(m, lx * Math.cos(ang) + lz * Math.sin(ang));
       }
       return m * 2;
+    }
+
+    function stormLabel() {
+      const base = STORM_SHAPES[storm.shape].label;
+      return storm.twin ? `Twin ${base}` : base;
+    }
+
+    // In the purple zone? (outside the closing storm, or inside the inner storm on Twin Storms)
+    function inStormZone(x, z) {
+      const d = stormDist(x, z);
+      return d > storm.radius || (storm.twin && d < storm.innerRadius);
+    }
+
+    // Fog is thicker in the Dense Forest.
+    function fogDensityFor(inStorm) {
+      const forest = activeMap === "forest";
+      return inStorm ? (forest ? 0.03 : 0.0085) : (forest ? 0.024 : 0.0045);
     }
 
     const trees = [];
@@ -1061,16 +1298,70 @@
       return { maxHp, maxShield, speed, dmg, fireIntervalBase, spread, count };
     }
 
+    // ---------- Ruined Town ----------
+    const townHouses = [];       // house centres (used for loot and keeping trees clear)
+    let baseStructureCount = 0;  // walls that came with the map (bots can still build extra ones)
+
+    function placeTownWall(x, z, yaw, key, mat, openCells) {
+      placeWall({ x, z, type: "wall", mat, yaw, key }, false);
+      const st = structures[structures.length - 1];
+      if (!st || st.key !== key) return;
+      for (const i of openCells) st.cells[i] = false;
+      fillWallGroup(st.mesh, st.cells);
+    }
+
+    // A 2x2-tile house: 8 walls on the tile grid, one doorway and a few windows.
+    function buildTownHouse(gx, gz, mat, doorSide) {
+      const T = WALL_SNAP;
+      const DOOR = [1, 4];     // bottom + middle square of the centre column
+      const WINDOW = [4];      // middle-centre square
+      const walls = [];
+      for (let i = 0; i < 2; i++) {
+        walls.push({ side: 0, x: (gx + i) * T + T / 2, z: gz * T, yaw: 0, key: `x:${gx + i}:${gz}` });             // south
+        walls.push({ side: 1, x: (gx + i) * T + T / 2, z: (gz + 2) * T, yaw: 0, key: `x:${gx + i}:${gz + 2}` });   // north
+        walls.push({ side: 2, x: gx * T, z: (gz + i) * T + T / 2, yaw: Math.PI / 2, key: `z:${gx}:${gz + i}` });   // west
+        walls.push({ side: 3, x: (gx + 2) * T, z: (gz + i) * T + T / 2, yaw: Math.PI / 2, key: `z:${gx + 2}:${gz + i}` }); // east
+      }
+      let doorPlaced = false;
+      for (const w of walls) {
+        let open = [];
+        if (w.side === doorSide && !doorPlaced) { open = DOOR; doorPlaced = true; }
+        else if (w.side !== doorSide && Math.random() < 0.55) open = WINDOW;
+        placeTownWall(w.x, w.z, w.yaw, w.key, mat, open);
+      }
+      townHouses.push({ x: (gx + 1) * T, z: (gz + 1) * T });
+    }
+
+    function spawnMapStructures() {
+      townHouses.length = 0;
+      if (activeMap === "town") {
+        const mats = ["wood", "brick", "metal"];
+        for (let ix = -3; ix <= 3; ix++) {
+          for (let iz = -3; iz <= 3; iz++) {
+            const x = ix * 36;
+            const z = iz * 36;
+            if (Math.hypot(x, z) < 25 || Math.random() > 0.32) continue;   // keep a plaza in the middle
+            const gx = Math.round(x / WALL_SNAP) - 1;
+            const gz = Math.round(z / WALL_SNAP) - 1;
+            buildTownHouse(gx, gz, mats[Math.floor(Math.random() * mats.length)], Math.floor(Math.random() * 4));
+          }
+        }
+      }
+      baseStructureCount = structures.length;
+    }
+
     function spawnWorldProps() {
       for (const t of trees) scene.remove(t.mesh);
       trees.length = 0;
       for (const p of pickups) scene.remove(p.mesh);
       pickups.length = 0;
 
-      for (let i = 0; i < 90; i++) {
+      const treeCount = activeMap === "forest" ? 280 : (activeMap === "town" ? 45 : 90);
+      for (let i = 0; i < treeCount; i++) {
         const matKey = Math.random() < 0.65 ? "wood" : (Math.random() < 0.7 ? "brick" : "metal");
         const x = (Math.random() - 0.5) * (WORLD_HALF * 1.6);
         const z = (Math.random() - 0.5) * (WORLD_HALF * 1.6);
+        if (townHouses.some((hs) => Math.hypot(hs.x - x, hs.z - z) < 10)) continue;   // keep houses clear
         const grp = new THREE.Group();
         const trunk = new THREE.Mesh(
           new THREE.CylinderGeometry(0.45, 0.6, 3.5, 8),
@@ -1088,15 +1379,13 @@
         crown.position.y = 5.2;
         crown.castShadow = true;
         grp.add(crown);
-        grp.position.set(x, 0, z);
+        const ty = terrainH(x, z);
+        grp.position.set(x, ty, z);
         scene.add(grp);
-        trees.push({ x, z, r: 1.5, mat: matKey, amount: 35, mesh: grp });
+        trees.push({ x, z, y: ty, r: 1.5, mat: matKey, amount: 35, mesh: grp });
       }
 
-      for (let i = 0; i < 36; i++) {
-        const kind = i % 2 === 0 ? "shield" : "health";
-        const x = (Math.random() - 0.5) * (WORLD_HALF * 1.3);
-        const z = (Math.random() - 0.5) * (WORLD_HALF * 1.3);
+      const addPickup = (x, z, kind) => {
         const isBlue = kind === "shield";
         const mesh = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.8, 0),
@@ -1106,11 +1395,20 @@
             emissiveIntensity: 0.4
           })
         );
-        mesh.position.set(x, 1.1, z);
+        mesh.position.set(x, terrainH(x, z) + 1.1, z);
         mesh.castShadow = true;
         scene.add(mesh);
         pickups.push({ x, z, kind, mesh });
+      };
+
+      for (let i = 0; i < 36; i++) {
+        const x = (Math.random() - 0.5) * (WORLD_HALF * 1.3);
+        const z = (Math.random() - 0.5) * (WORLD_HALF * 1.3);
+        if (townHouses.some((hs) => Math.hypot(hs.x - x, hs.z - z) < 7)) continue;   // loot inside houses is placed below
+        addPickup(x, z, i % 2 === 0 ? "shield" : "health");
       }
+      // Ruined Town: every house has a gem inside.
+      townHouses.forEach((hs, i) => addPickup(hs.x, hs.z, i % 2 === 0 ? "shield" : "health"));
     }
 
     function spawnBotsWave() {
@@ -1126,19 +1424,20 @@
         do {
           x = (Math.random() - 0.5) * 220;
           z = (Math.random() - 0.5) * 220;
-        } while (Math.hypot(x - player.x, z - player.z) < 16 || stormDist(x, z) > storm.radius - 8);
+        } while (Math.hypot(x - player.x, z - player.z) < 16 || structures.some((st) => circleHitsWall(x, z, 1.5, st, 0, WALL_HEIGHT)) || stormDist(x, z) > storm.radius - 8 || (storm.twin && stormDist(x, z) < 30));
 
         const mesh = createCharacterMesh(0xef4444, 0x111827);
-        mesh.position.set(x, 0, z);
+        const startY = terrainH(x, z);
+        mesh.position.set(x, startY, z);
         scene.add(mesh);
 
         const hpBar = createHealthBarGroup(4.15, 2.2, true);
-        hpBar.grp.position.set(x, 4.15, z);
+        hpBar.grp.position.set(x, startY + 4.15, z);
         scene.add(hpBar.grp);
 
         const startShield = (i % 2 === 0 || roundNumber > 1) ? stats.maxShield : 0;
         bots.push({
-          id: i + 1, name: `Bot #${i + 1}`, x, z, r: 1.0,
+          id: i + 1, name: `Bot #${i + 1}`, x, z, y: startY, r: 1.0,
           speed: stats.speed,
           hp: stats.maxHp, maxHp: stats.maxHp,
           shield: startShield, maxShield: Math.max(1, stats.maxShield),
@@ -1149,7 +1448,7 @@
           fireCooldown: stats.fireIntervalBase * (0.8 + Math.random() * 0.5),
           buildCooldown: Math.max(1.2, 2.5 - (roundNumber - 1) * 0.2) + Math.random() * 1.5,
           wanderTimer: Math.random() * 1.1,
-          vx: 0, vz: 0, mesh, hpBar
+          vx: 0, vz: 0, avoidSide: 0, avoidTimer: 0, stuckT: 0, mesh, hpBar
         });
       }
     }
@@ -1177,7 +1476,7 @@
         winStreak = 0;
         roundNumber = 1;
         elims = 0;
-        player.mats = { wood: 80, brick: 50, metal: 30 };
+        player.mats = { wood: 400, brick: 300, metal: 200 };
       } else {
         player.mats.wood += 40;
         player.mats.brick += 25;
@@ -1188,6 +1487,7 @@
       busPhase = true;
       parachuting = false;
       busProgress = BUS_START_X;
+      BUS_HEIGHT = activeMap === "mountain" ? 65 : 30;
       battleBusGroup.position.set(BUS_START_X, BUS_HEIGHT, 0);
       battleBusGroup.visible = true;
       parachuteGroup.visible = false;
@@ -1211,38 +1511,74 @@
       storm.rot = storm.shape === "triangle" ? Math.random() * Math.PI * 2 : 0;
       storm.x = (Math.random() - 0.5) * 20;
       storm.z = (Math.random() - 0.5) * 20;
+      storm.twin = activeMap === "twin";
       storm.radius = stormCfg.start;
-      storm.minRadius = stormCfg.min;
-      storm.shrinkSpeed = stormCfg.speed;
+      if (storm.twin) {
+        // Both storms take about a minute to meet, leaving a thin safe ring between them.
+        storm.minRadius = stormCfg.twinOuterMin;
+        storm.shrinkSpeed = (stormCfg.start - stormCfg.twinOuterMin) / 60;
+        storm.innerMax = stormCfg.twinInnerMax;
+        storm.innerSpeed = stormCfg.twinInnerMax / 60;
+      } else {
+        storm.minRadius = stormCfg.min;
+        storm.shrinkSpeed = stormCfg.speed;
+        storm.innerMax = 0;
+        storm.innerSpeed = 0;
+      }
+      storm.innerRadius = 0;
       lastStormRadius = -1;
+      lastInnerRadius = -1;
+      applyMap();
       currentFogColor.copy(SAFE_FOG_COLOR);
       scene.fog.color.copy(SAFE_FOG_COLOR);
-      scene.fog.density = 0.0045;
+      scene.fog.density = fogDensityFor(false);
       scene.background.copy(DEFAULT_SKY_COLOR);
 
       clearArenaEntities();
+      spawnMapStructures();
       spawnWorldProps();
       spawnBotsWave();
       applyCameraViewStyle();
       document.getElementById("overlay").style.display = "none";
       document.getElementById("overlay").className = "";
-      showToast(`${STORM_SHAPES[storm.shape].label} storm this round! Press SPACE to jump out!`);
+      showToast(`${stormLabel()} storm this round! Press SPACE to jump out!`);
     }
 
     function continueNextRound() {
       roundNumber += 1;
       setupRound(true);
-      showToast(`Round ${roundNumber} — ${STORM_SHAPES[storm.shape].label} storm! Jump from the Battle Bus!`);
+      showToast(`Round ${roundNumber} — ${stormLabel()} storm! Jump from the Battle Bus!`);
     }
 
     const raycaster = new THREE.Raycaster();
     const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const hitPoint = new THREE.Vector3();
 
+    // Where does a ray meet the ground? (Hills need a short march along the ray; flat ground is a plane.)
+    function intersectGround(ray, out) {
+      if (!hasTerrain()) return ray.intersectPlane(groundPlane, out);
+      const o = ray.origin;
+      const d = ray.direction;
+      let prevT = 0;
+      for (let t = 0; t <= 500; t += 2) {
+        if (o.y + d.y * t < terrainH(o.x + d.x * t, o.z + d.z * t)) {
+          let lo = prevT;
+          let hi = t;
+          for (let i = 0; i < 8; i++) {
+            const mid = (lo + hi) / 2;
+            if (o.y + d.y * mid < terrainH(o.x + d.x * mid, o.z + d.z * mid)) hi = mid; else lo = mid;
+          }
+          return out.set(o.x + d.x * hi, o.y + d.y * hi, o.z + d.z * hi);
+        }
+        prevT = t;
+      }
+      return null;
+    }
+
     function getAimGroundPoint() {
       if (firstPerson) {
         raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-        if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
+        if (intersectGround(raycaster.ray, hitPoint)) {
           const dist = Math.hypot(hitPoint.x - player.x, hitPoint.z - player.z);
           if (dist <= 22) return { x: hitPoint.x, z: hitPoint.z };
         }
@@ -1252,7 +1588,7 @@
         };
       }
       raycaster.setFromCamera(mouseNDC, camera);
-      if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
+      if (intersectGround(raycaster.ray, hitPoint)) {
         return { x: hitPoint.x, z: hitPoint.z };
       }
       return { x: player.x, z: player.z - 10 };
@@ -1330,6 +1666,9 @@
     }
 
     function circleHitsWall(cx, cz, cr, s, minY = 0, maxY = WALL_HEIGHT) {
+      const baseY = s.y || 0;   // walls on hills start at the ground height
+      minY -= baseY;
+      maxY -= baseY;
       if (maxY < 0 || minY > WALL_HEIGHT) return false;
       const { lx, lz } = worldToWallLocal(cx, cz, s);
       if (Math.abs(lx) > WALL_HALF_X + cr || Math.abs(lz) > WALL_HALF_Z + cr) return false;
@@ -1358,6 +1697,13 @@
       return a.key === b.key; // only one wall per grid edge
     }
 
+    // Lowest ground under a wall, so a wall on a slope never floats above the ground.
+    function wallBaseY(x, z, yaw) {
+      const dx = Math.cos(yaw) * WALL_WIDTH / 2;
+      const dz = -Math.sin(yaw) * WALL_WIDTH / 2;
+      return Math.min(terrainH(x, z), terrainH(x + dx, z + dz), terrainH(x - dx, z - dz));
+    }
+
     function placeWall(piece, isPlayer) {
       const cfg = MAT_CONFIG[piece.mat];
       if (structures.some((s) => wallsOverlap(piece, s))) return;
@@ -1370,21 +1716,23 @@
       }
       const cells = new Array(9).fill(true);
       const mesh = createWallMesh(piece.mat, cells);
-      mesh.position.set(piece.x, 0, piece.z);
+      const baseY = wallBaseY(piece.x, piece.z, piece.yaw);
+      mesh.position.set(piece.x, baseY, piece.z);
       mesh.rotation.y = piece.yaw;
       scene.add(mesh);
 
       const hpBar = createHealthBarGroup(WALL_HEIGHT + 0.45, 2.5, false);
-      hpBar.grp.position.set(piece.x, WALL_HEIGHT + 0.45, piece.z);
+      hpBar.grp.position.set(piece.x, baseY + WALL_HEIGHT + 0.45, piece.z);
       scene.add(hpBar.grp);
 
       const hpLabel = createWallTextSprite();
-      hpLabel.sprite.position.set(piece.x, WALL_HEIGHT + 0.92, piece.z);
+      hpLabel.sprite.position.set(piece.x, baseY + WALL_HEIGHT + 0.92, piece.z);
       scene.add(hpLabel.sprite);
 
       structures.push({
         ...piece,
         type: "wall",
+        y: baseY,
         cells,
         hp: cfg.hp,
         maxHp: cfg.hp,
@@ -1412,8 +1760,7 @@
     const TREE_TRUNK_R = 0.75;
     const TREE_TRUNK_H = 3.5;
     function treeBlockedAt(x, z, r, y) {
-      if (y >= TREE_TRUNK_H) return false;
-      return trees.some((t) => Math.hypot(t.x - x, t.z - z) < TREE_TRUNK_R + r);
+      return trees.some((t) => y < t.y + TREE_TRUNK_H && Math.hypot(t.x - x, t.z - z) < TREE_TRUNK_R + r);
     }
 
     function playerBlockedAt(x, z) {
@@ -1543,12 +1890,12 @@
       if (document.pointerLockElement) document.exitPointerLock();
       const { lz } = worldToWallLocal(player.x, player.z, s);
       editState = { s, temp: s.cells.slice(), painting: false, paint: false, hover: -1 };
-      editHighlight.position.set(s.x, WALL_HEIGHT / 2, s.z);
+      editHighlight.position.set(s.x, s.y + WALL_HEIGHT / 2, s.z);
       editHighlight.rotation.y = s.yaw;
       editHighlight.visible = true;
       // Draw the grid on whichever face of the wall the player is standing at.
       const side = lz < 0 ? -1 : 1;
-      editOverlay.position.set(s.x, 0, s.z);
+      editOverlay.position.set(s.x, s.y, s.z);
       editOverlay.rotation.y = s.yaw;
       for (const m of editCellMeshes) m.position.z = side * (WALL_HALF_Z + 0.05);
       editOverlay.visible = true;
@@ -1632,16 +1979,6 @@
 
     function interactNearby() {
       if (collectPickups(5.0, true)) return;
-      for (let i = trees.length - 1; i >= 0; i--) {
-        const t = trees[i];
-        if (Math.hypot(t.x - player.x, t.z - player.z) < 5.8) {
-          player.mats[t.mat] += t.amount;
-          showToast(`+${t.amount} ${MAT_CONFIG[t.mat].label}`);
-          scene.remove(t.mesh);
-          trees.splice(i, 1);
-          return;
-        }
-      }
     }
 
     function applyDamage(target, amount, isPlayer) {
@@ -1754,6 +2091,48 @@
       });
     }
 
+    // ---------- Bot wall editing ----------
+    const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+    // If a wall blocks the shot to the target, open a window in it at bullet height.
+    function botEditWallBetween(b, target) {
+      const dx = target.x - b.x;
+      const dz = target.z - b.z;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.1) return false;
+      const ux = dx / len;
+      const uz = dz / len;
+      const ry = b.y + 1.9;
+      for (let d = 1.5; d <= Math.min(10, len); d += 0.5) {
+        const px = b.x + ux * d;
+        const pz = b.z + uz * d;
+        for (const s of structures) {
+          if (editState && editState.s === s) continue;
+          if (!circleHitsWall(px, pz, 0.26, s, ry - 0.26, ry + 0.26)) continue;
+          const { lx } = worldToWallLocal(px, pz, s);
+          const c = clampInt(Math.floor((lx + WALL_HALF_X) / WALL_CELL_W), 0, 2);
+          const r = clampInt(Math.floor((ry - (s.y || 0)) / WALL_CELL_H), 0, 2);
+          const idx = r * 3 + c;
+          if (!s.cells[idx] || s.cells.filter(Boolean).length <= 2) continue;
+          s.cells[idx] = false;
+          fillWallGroup(s.mesh, s.cells);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Open a walk-through doorway (bottom two squares) in the wall column where the bot is standing.
+    function botOpenDoor(b, s) {
+      if (editState && editState.s === s) return false;
+      const { lx } = worldToWallLocal(b.x, b.z, s);
+      const c = clampInt(Math.floor((lx + WALL_HALF_X) / WALL_CELL_W), 0, 2);
+      s.cells[c] = false;       // bottom row
+      s.cells[3 + c] = false;   // middle row
+      fillWallGroup(s.mesh, s.cells);
+      return true;
+    }
+
     function findBotTarget(bot) {
       let best = null;
       let bestDist = 52;
@@ -1761,7 +2140,7 @@
       const pDist = Math.hypot(player.x - bot.x, player.z - bot.z);
       if (pDist < bestDist) {
         bestDist = pDist;
-        best = { x: player.x, z: player.z, dist: pDist, isPlayer: true };
+        best = { x: player.x, z: player.z, y: player.y, dist: pDist, isPlayer: true };
       }
 
       for (const other of bots) {
@@ -1769,7 +2148,7 @@
         const d = Math.hypot(other.x - bot.x, other.z - bot.z);
         if (d < bestDist) {
           bestDist = d;
-          best = { x: other.x, z: other.z, dist: d, bot: other, isPlayer: false };
+          best = { x: other.x, z: other.z, y: other.y || 0, dist: d, bot: other, isPlayer: false };
         }
       }
       return best;
@@ -1787,16 +2166,16 @@
       const sc = toMini(storm.x, storm.z);
       const mScale = (w / 2 - 6) / WORLD_HALF;
 
-      // Trace the safe-zone outline (circle, square or triangle) on the minimap.
-      const traceStorm = () => {
+      // Trace a storm outline (circle, square or triangle) of the given size on the minimap.
+      const traceStorm = (size) => {
         if (storm.shape === "circle") {
-          const r = Math.max(2, storm.radius * mScale);
+          const r = Math.max(2, size * mScale);
           miniCtx.moveTo(sc.x + r, sc.y);
           miniCtx.arc(sc.x, sc.y, r, 0, Math.PI * 2);
         } else {
           const c = Math.cos(storm.rot);
           const sn = Math.sin(storm.rot);
-          stormPolyPoints(storm.shape, Math.max(1, storm.radius)).forEach(([lx, lz], i) => {
+          stormPolyPoints(storm.shape, Math.max(1, size)).forEach(([lx, lz], i) => {
             const px = sc.x + (lx * c + lz * sn) * mScale;
             const py = sc.y + (-lx * sn + lz * c) * mScale;
             if (i === 0) miniCtx.moveTo(px, py); else miniCtx.lineTo(px, py);
@@ -1808,7 +2187,7 @@
       miniCtx.save();
       miniCtx.beginPath();
       miniCtx.rect(0, 0, w, h);
-      traceStorm();
+      traceStorm(storm.radius);
       miniCtx.fillStyle = "rgba(192, 132, 252, 0.16)";
       miniCtx.fill("evenodd");
       miniCtx.restore();
@@ -1816,8 +2195,17 @@
       miniCtx.strokeStyle = "#c084fc";
       miniCtx.lineWidth = 1.8;
       miniCtx.beginPath();
-      traceStorm();
+      traceStorm(storm.radius);
       miniCtx.stroke();
+
+      if (storm.twin && storm.innerRadius > 1) {
+        miniCtx.beginPath();
+        traceStorm(storm.innerRadius);
+        miniCtx.fillStyle = "rgba(251, 113, 133, 0.28)";
+        miniCtx.fill();
+        miniCtx.strokeStyle = "#fb7185";
+        miniCtx.stroke();
+      }
 
       miniCtx.fillStyle = "#f87171";
       for (const b of bots) {
@@ -1906,8 +2294,10 @@
         }
 
         player.y += player.vy * dt;
-        if (player.y <= 0) {
-          player.y = 0;
+        const groundY = terrainH(player.x, player.z);
+        if (player.y > groundY + 0.2) player.onGround = false;
+        if (player.y <= groundY) {
+          player.y = groundY;
           player.vy = 0;
           player.onGround = true;
           if (parachuting) {
@@ -1941,7 +2331,7 @@
 
       const g = getGhostWall();
       ghostWallMesh.visible = buildMode && !busPhase && !gameOver && !editState;
-      ghostWallMesh.position.set(g.x, WALL_HEIGHT / 2, g.z);
+      ghostWallMesh.position.set(g.x, wallBaseY(g.x, g.z, g.yaw) + WALL_HEIGHT / 2, g.z);
       ghostWallMesh.rotation.y = g.yaw;
 
       player.fireCooldown = Math.max(0, player.fireCooldown - dt);
@@ -1964,12 +2354,18 @@
             viewGun.position.z = -0.44;
           } else {
             const spd = 62;
+            // On hills, tilt shots toward the ground height under the cursor so they can hit uphill/downhill.
+            let vyAim = 0;
+            if (hasTerrain()) {
+              const aimDist = Math.max(4, Math.hypot(aim.x - player.x, aim.z - player.z));
+              vyAim = Math.max(-0.6, Math.min(0.6, (terrainH(aim.x, aim.z) - player.y) / aimDist)) * spd;
+            }
             spawnBullet(
               player.x + Math.sin(player.yaw) * 1.6,
               player.y + 1.9,
               player.z + Math.cos(player.yaw) * 1.6,
               Math.sin(player.yaw) * spd,
-              0,
+              vyAim,
               Math.cos(player.yaw) * spd,
               "player"
             );
@@ -1983,12 +2379,48 @@
       if (!busPhase && storm.radius > storm.minRadius) {
         storm.radius = Math.max(storm.minRadius, storm.radius - storm.shrinkSpeed * dt);
       }
-      stormRingMesh.position.set(storm.x, 0.13, storm.z);
+      if (!busPhase && storm.twin && storm.innerRadius < storm.innerMax) {
+        storm.innerRadius = Math.min(storm.innerMax, storm.innerRadius + storm.innerSpeed * dt);
+      }
+      const hillyMap = hasTerrain();   // terrain maps draw the storm straight onto the ground
+      const stormY = 0;
+      stormOverlay.visible = hillyMap;
+      stormZoneMesh.visible = !hillyMap;
+      stormRingMesh.visible = !hillyMap;
+      if (hillyMap) {
+        const u = stormOverlay.material.uniforms;
+        u.uCenter.value.set(storm.x, storm.z);
+        u.uRot.value = storm.rot;
+        u.uShape.value = storm.shape === "circle" ? 0 : (storm.shape === "square" ? 1 : 2);
+        u.uRadius.value = storm.radius;
+        u.uBand.value = STORM_SHAPES[storm.shape].band;
+        u.uInner.value = storm.twin ? storm.innerRadius : -1;
+      }
+      stormRingMesh.position.set(storm.x, stormY + 0.13, storm.z);
       stormRingMesh.rotation.y = storm.rot;
-      stormZoneMesh.position.set(storm.x, 0.08, storm.z);
+      stormZoneMesh.position.set(storm.x, stormY + 0.08, storm.z);
       stormZoneMesh.rotation.y = storm.rot;
+
+      const innerOn = storm.twin && storm.innerRadius > 1 && !hillyMap;
+      innerZoneMesh.visible = innerOn;
+      innerBandMesh.visible = innerOn;
+      if (innerOn) {
+        innerZoneMesh.position.set(storm.x, stormY + 0.1, storm.z);
+        innerBandMesh.position.set(storm.x, stormY + 0.15, storm.z);
+        innerZoneMesh.rotation.y = storm.rot;
+        innerBandMesh.rotation.y = storm.rot;
+        const roundedInner = Math.round(storm.innerRadius * 2) / 2;
+        if (roundedInner !== lastInnerRadius || storm.shape !== lastInnerShape) {
+          lastInnerRadius = roundedInner;
+          lastInnerShape = storm.shape;
+          innerZoneMesh.geometry.dispose();
+          innerZoneMesh.geometry = buildInnerZoneGeometry(storm.shape, roundedInner);
+          innerBandMesh.geometry.dispose();
+          innerBandMesh.geometry = buildInnerBandGeometry(storm.shape, roundedInner);
+        }
+      }
       const roundedR = Math.round(storm.radius * 2) / 2;
-      if (roundedR !== lastStormRadius || storm.shape !== lastStormShape) {
+      if (!hillyMap && (roundedR !== lastStormRadius || storm.shape !== lastStormShape)) {
         lastStormRadius = roundedR;
         lastStormShape = storm.shape;
         stormZoneMesh.geometry.dispose();
@@ -1997,7 +2429,7 @@
         stormRingMesh.geometry = buildStormBandGeometry(storm.shape, roundedR);
       }
 
-      const playerOutsideStorm = !busPhase && stormDist(player.x, player.z) > storm.radius;
+      const playerOutsideStorm = !busPhase && inStormZone(player.x, player.z);
       if (playerOutsideStorm) {
         applyDamage(player, storm.dps * dt, true);
       }
@@ -2006,8 +2438,8 @@
       currentFogColor.lerp(targetFogColor, 1 - Math.exp(-5 * dt));
       scene.fog.color.copy(currentFogColor);
       scene.fog.density = playerOutsideStorm
-        ? THREE.MathUtils.lerp(scene.fog.density, 0.0085, 1 - Math.exp(-5 * dt))
-        : THREE.MathUtils.lerp(scene.fog.density, 0.0045, 1 - Math.exp(-5 * dt));
+        ? THREE.MathUtils.lerp(scene.fog.density, fogDensityFor(true), 1 - Math.exp(-5 * dt))
+        : THREE.MathUtils.lerp(scene.fog.density, fogDensityFor(false), 1 - Math.exp(-5 * dt));
 
       // Bots wait until the player has jumped from the bus before attacking.
       if (!busPhase) {
@@ -2025,26 +2457,37 @@
           // Storm awareness: bots look ahead at where the storm will be and
           // head for the safe zone before it catches them.
           const distToCenter = stormDist(b.x, b.z);
-          const safeRadius = Math.max(storm.minRadius, storm.radius - 8 - storm.shrinkSpeed * 8);
-          const inStorm = distToCenter > storm.radius;
-          const inDanger = distToCenter > safeRadius;
+          // Twin Storms: the safe zone is a ring, so also stay clear of the inner storm.
+          const ringW = storm.twin ? Math.max(4, storm.radius - storm.innerRadius) : Infinity;
+          const safeRadius = storm.twin
+            ? storm.radius - Math.min(8 + storm.shrinkSpeed * 8, ringW * 0.25)
+            : Math.max(storm.minRadius, storm.radius - 8 - storm.shrinkSpeed * 8);
+          const innerSafe = storm.twin && storm.innerRadius > 0
+            ? storm.innerRadius + Math.min(6 + storm.innerSpeed * 6, ringW * 0.25)
+            : -Infinity;
+          const inStorm = distToCenter > storm.radius || (storm.twin && distToCenter < storm.innerRadius);
+          const tooClose = distToCenter < innerSafe;
+          const inDanger = distToCenter > safeRadius || tooClose;
           const toCenterYaw = Math.atan2(storm.x - b.x, storm.z - b.z);
+          const escapeYaw = tooClose ? toCenterYaw + Math.PI : toCenterYaw;
 
           // Pick a heading, but turn back toward the safe zone if it would lead out of it.
           const steer = (yaw, scale) => {
             const px = b.x + Math.sin(yaw) * 8;
             const pz = b.z + Math.cos(yaw) * 8;
-            if (stormDist(px, pz) > safeRadius - 2) yaw = toCenterYaw;
+            const pd = stormDist(px, pz);
+            if (pd < innerSafe + 2) yaw = toCenterYaw + Math.PI;
+            else if (pd > safeRadius - 2) yaw = toCenterYaw;
             b.vx = Math.sin(yaw) * b.speed * scale;
             b.vz = Math.cos(yaw) * b.speed * scale;
           };
 
           b.wanderTimer -= dt;
           if (inDanger) {
-            // Run for the safe zone every frame (sprint if already in the storm).
+            // Run for the safe zone every frame (sprint if already in a storm).
             const sprint = inStorm ? 1.3 : 1.05;
-            b.vx = Math.sin(toCenterYaw) * b.speed * sprint;
-            b.vz = Math.cos(toCenterYaw) * b.speed * sprint;
+            b.vx = Math.sin(escapeYaw) * b.speed * sprint;
+            b.vz = Math.cos(escapeYaw) * b.speed * sprint;
             b.wanderTimer = 0.3;
           } else if (b.wanderTimer <= 0) {
             b.wanderTimer = 0.55 + Math.random() * 0.85;
@@ -2058,22 +2501,79 @@
             }
           }
 
-          const bx = b.x + b.vx * dt;
-          const bz = b.z + b.vz * dt;
-          const botFree = (x, z) =>
-            !treeBlockedAt(x, z, 0.6, 0) &&
-            !structures.some((s) => circleHitsWall(x, z, b.r, s, 0, WALL_HEIGHT));
-          if (botFree(bx, bz)) {
-            b.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, bx));
-            b.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, bz));
-          } else if (botFree(bx, b.z)) {
-            b.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, bx));   // slide around the obstacle
-          } else if (botFree(b.x, bz)) {
-            b.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, bz));
+          const botFree = (x, z) => {
+            const gy = terrainH(x, z);
+            return !treeBlockedAt(x, z, 0.6, gy) &&
+              !structures.some((s) => circleHitsWall(x, z, PLAYER_WALL_R, s, gy, gy + PLAYER_WALL_H));
+          };
+          const clampW = (v) => Math.max(-WORLD_HALF, Math.min(WORLD_HALF, v));
+          const tryMove = (vx, vz) => {
+            const nx = clampW(b.x + vx * dt);
+            const nz = clampW(b.z + vz * dt);
+            if (!botFree(nx, nz)) return false;
+            b.x = nx;
+            b.z = nz;
+            return true;
+          };
+
+          const prevX = b.x;
+          const prevZ = b.z;
+          b.avoidTimer = Math.max(0, (b.avoidTimer || 0) - dt);
+          if (b.avoidTimer === 0) b.avoidSide = 0;
+          if (!tryMove(b.vx, b.vz)) {
+            // Blocked by a tree or wall: steer around it instead of standing still.
+            // Stick to one side for a moment so the bot doesn't jitter back and forth.
+            const sp = Math.hypot(b.vx, b.vz);
+            const baseYaw = Math.atan2(b.vx, b.vz);
+            const side = b.avoidSide || (Math.random() < 0.5 ? 1 : -1);
+            let moved = false;
+            for (const off of [0.7, 1.4, 2.1]) {
+              for (const sgn of [side, -side]) {
+                const yaw = baseYaw + sgn * off;
+                if (tryMove(Math.sin(yaw) * sp, Math.cos(yaw) * sp)) {
+                  b.avoidSide = sgn;
+                  b.avoidTimer = 1.2;
+                  moved = true;
+                  break;
+                }
+              }
+              if (moved) break;
+            }
           }
 
-          if (stormDist(b.x, b.z) > storm.radius) {
+          // Boxed in while a storm is closing? If the bot isn't getting any closer to safety,
+          // edit the nearest wall in its escape direction to make a doorway.
+          if (!inDanger) {
+            b.progT = 0;
+            b.progRef = distToCenter;
+          } else {
+            b.progT = (b.progT || 0) + dt;
+            if (b.progRef === undefined) b.progRef = distToCenter;
+            if (b.progT >= 1.5) {
+              const gained = tooClose ? distToCenter - b.progRef : b.progRef - distToCenter;
+              if (gained < 1.0) {
+                const ex = Math.sin(escapeYaw);
+                const ez = Math.cos(escapeYaw);
+                let pick = null;
+                let pickScore = -Infinity;
+                for (const st of structures) {
+                  const dd = Math.hypot(st.x - b.x, st.z - b.z);
+                  if (dd > 7) continue;
+                  const score = ((st.x - b.x) * ex + (st.z - b.z) * ez) / Math.max(0.1, dd) - dd * 0.05;
+                  if (score > pickScore) { pickScore = score; pick = st; }
+                }
+                if (pick) botOpenDoor(b, pick);
+              }
+              b.progT = 0;
+              b.progRef = distToCenter;
+            }
+          }
+
+          if (inStormZone(b.x, b.z)) {
             b.hp -= storm.dps * dt;
+          } else if (b.hp < b.maxHp) {
+            // Slow health regeneration (about 1.2% of max health per second) while out of the storm.
+            b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.012 * dt);
           }
 
           if (target) {
@@ -2081,17 +2581,24 @@
           } else {
             b.yaw = Math.atan2(b.vx, b.vz);
           }
-          b.mesh.position.set(b.x, 0, b.z);
+          b.y = terrainH(b.x, b.z);
+          b.mesh.position.set(b.x, b.y, b.z);
           b.mesh.rotation.y = b.yaw;
 
-          b.hpBar.grp.position.set(b.x, 4.15, b.z);
+          b.hpBar.grp.position.set(b.x, b.y + 4.15, b.z);
           updateHealthBar(b.hpBar, b.hp / b.maxHp, b.shield / b.maxShield);
 
           b.buildCooldown -= dt;
-          if (target && target.dist < 28 && b.buildCooldown <= 0 && structures.length < 85) {
+          if (target && target.dist < 28 && b.buildCooldown <= 0 && structures.length < baseStructureCount + 85) {
             const e = snapWallToEdge(b.x + Math.sin(b.yaw) * 3.5, b.z + Math.cos(b.yaw) * 3.5, false);
             placeWall({ x: e.x, z: e.z, type: "wall", mat: "wood", yaw: e.yaw, key: e.key }, false);
             b.buildCooldown = 3.2 + Math.random() * 2;
+          }
+
+          // Edit a window into any wall that's blocking the shot.
+          b.editCooldown = (b.editCooldown === undefined ? 1.5 + Math.random() * 2 : b.editCooldown) - dt;
+          if (target && target.dist > 4 && target.dist < 40 && b.editCooldown <= 0) {
+            b.editCooldown = botEditWallBetween(b, target) ? 3 + Math.random() * 3 : 0.6;
           }
 
           b.fireCooldown -= dt;
@@ -2100,10 +2607,10 @@
             const aimYaw = b.yaw + (Math.random() - 0.5) * b.spread;
             spawnBullet(
               b.x + Math.sin(aimYaw) * 1.4,
-              1.9,
+              b.y + 1.9,
               b.z + Math.cos(aimYaw) * 1.4,
               Math.sin(aimYaw) * spd,
-              0,
+              Math.max(-0.6, Math.min(0.6, (target.y - b.y) / Math.max(4, target.dist))) * spd,
               Math.cos(aimYaw) * spd,
               b,
               b.dmg
@@ -2124,9 +2631,9 @@
         s.hpBar.grp.visible = nearOrDamaged;
         s.hpLabel.sprite.visible = nearOrDamaged;
         if (nearOrDamaged) {
-          s.hpBar.grp.position.set(s.x, WALL_HEIGHT + 0.45, s.z);
+          s.hpBar.grp.position.set(s.x, s.y + WALL_HEIGHT + 0.45, s.z);
           updateHealthBar(s.hpBar, ratio, 0, 0xf59e0b);
-          s.hpLabel.sprite.position.set(s.x, WALL_HEIGHT + 0.92, s.z);
+          s.hpLabel.sprite.position.set(s.x, s.y + WALL_HEIGHT + 0.92, s.z);
           s.hpLabel.sprite.lookAt(camera.position);
           updateWallTextSprite(s.hpLabel, s.hp, s.maxHp);
         }
@@ -2145,7 +2652,7 @@
           bl.x += bl.vx * sdt;
           bl.y += bl.vy * sdt;
           bl.z += bl.vz * sdt;
-          if (bl.y < 0) { outOfBounds = true; break; }
+          if (bl.y < terrainH(bl.x, bl.z)) { outOfBounds = true; break; }
 
           // Bullets only hit the solid squares of a wall, so open squares let them through.
           for (let sIdx = structures.length - 1; sIdx >= 0; sIdx--) {
@@ -2159,9 +2666,19 @@
           }
           if (hit) break;
 
+          // Trees are solid: trunk, then a canopy cone above it.
+          for (const t of trees) {
+            const dy = bl.y - t.y;
+            if (dy < 0) continue;
+            const d = Math.hypot(bl.x - t.x, bl.z - t.z);
+            const reach = dy < TREE_TRUNK_H ? TREE_TRUNK_R : Math.max(0, 1.5 * (1 - (dy - TREE_TRUNK_H) / 3.5));
+            if (d < reach + 0.2) { hit = true; break; }
+          }
+          if (hit) break;
+
           if (bl.owner === "player") {
             for (const b of bots) {
-              if (b.hp > 0 && Math.hypot(bl.x - b.x, bl.z - b.z) < b.r + 0.55 && bl.y >= 0 && bl.y <= 3.7) {
+              if (b.hp > 0 && Math.hypot(bl.x - b.x, bl.z - b.z) < b.r + 0.55 && bl.y >= b.y && bl.y <= b.y + 3.7) {
                 const wasAlive = b.hp > 0;
                 applyDamage(b, bl.dmg, false);
                 if (wasAlive && b.hp <= 0) {
@@ -2174,7 +2691,7 @@
             }
           } else {
             for (const b of bots) {
-              if (b !== bl.owner && b.hp > 0 && Math.hypot(bl.x - b.x, bl.z - b.z) < b.r + 0.55 && bl.y >= 0 && bl.y <= 3.7) {
+              if (b !== bl.owner && b.hp > 0 && Math.hypot(bl.x - b.x, bl.z - b.z) < b.r + 0.55 && bl.y >= b.y && bl.y <= b.y + 3.7) {
                 const wasAlive = b.hp > 0;
                 applyDamage(b, bl.dmg, false);
                 if (wasAlive && b.hp <= 0) {
@@ -2203,16 +2720,21 @@
       const aliveBots = bots.filter((b) => b.hp > 0).length;
       document.getElementById("round-label").textContent = `Round: ${roundNumber}`;
       document.getElementById("diff-label").textContent = DIFFICULTY_CONFIG[activeDifficulty].label;
+      document.getElementById("map-label").textContent = MAP_CONFIG[activeMap].label;
       document.getElementById("alive-count").textContent = `Alive: ${aliveBots + 1}`;
       document.getElementById("elim-count").textContent = `Eliminations: ${elims}`;
       document.getElementById("streak-count").textContent = `Streak: ${winStreak}`;
       document.getElementById("storm-status").textContent = busPhase
-        ? `🚌 BATTLE BUS — PRESS SPACE TO JUMP OUT! (${STORM_SHAPES[storm.shape].label} storm)`
+        ? `🚌 BATTLE BUS — PRESS SPACE TO JUMP OUT! (${stormLabel()} storm)`
         : parachuting
           ? "🪂 PARACHUTE OPEN — STEER WITH WASD!"
-          : storm.radius > storm.minRadius
-            ? `${STORM_SHAPES[storm.shape].label} storm shrinking (${Math.round(storm.radius)}m)`
-            : "Storm at minimum";
+          : storm.twin
+            ? (storm.radius > storm.minRadius || storm.innerRadius < storm.innerMax
+              ? `${stormLabel()} storms closing in - stay in the ring!`
+              : "The storms have met - fight in the ring!")
+            : storm.radius > storm.minRadius
+              ? `${stormLabel()} storm shrinking (${Math.round(storm.radius)}m)`
+              : "Storm at minimum";
       document.getElementById("wood-count").textContent = player.mats.wood;
       document.getElementById("brick-count").textContent = player.mats.brick;
       document.getElementById("metal-count").textContent = player.mats.metal;
